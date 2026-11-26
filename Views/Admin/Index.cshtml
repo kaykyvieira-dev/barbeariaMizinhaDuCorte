@@ -11,10 +11,13 @@
     var produtos = ViewBag.Produtos as List<Produto> ?? new List<Produto>();
     var diasAbertos = ViewBag.DiasAbertos as List<DiaAberto> ?? new List<DiaAberto>();
     var bloqueios = ViewBag.Bloqueios as List<Bloqueio> ?? new List<Bloqueio>();
+    var todosCalendario = ViewBag.TodosAgendamentosCalendario as List<Agendamento> ?? new List<Agendamento>();
 
     decimal faturamento = ViewBag.Faturamento != null ? (decimal)ViewBag.Faturamento : 0;
     int totalClientes = ViewBag.TotalClientes != null ? (int)ViewBag.TotalClientes : 0;
-    string filtroAtual = ViewBag.FiltroAtual as string ?? "mes";
+    
+    string filtroFinanceiro = ViewBag.FiltroFinanceiro as string ?? "mes";
+    string filtroLista = ViewBag.FiltroLista as string ?? "tudo";
     string statusFiltro = ViewBag.StatusFiltro as string ?? "";
 
     int mesAtual = ViewBag.MesAtual != null ? (int)ViewBag.MesAtual : DateTime.Today.Month;
@@ -75,7 +78,7 @@
                 <h3 class="font-bold text-slate-900 dark:text-white text-sm">Venda Rápida de Balcão</h3>
                 <p class="text-xs text-slate-500">Venda produtos na hora sem precisar de agendamento prévio.</p>
             </div>
-            <a href="/Admin/VendaBalcao" class="bg-brand text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs shadow-md hover:bg-brandHover transition flex items-center gap-2">
+            <a href="/Admin/VendaBalcao" class="bg-brand text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs shadow-md hover:opacity-90 transition flex items-center gap-2">
                 <i class="ph-bold ph-plus-circle text-base"></i> Nova Venda Balcão
             </a>
         </div>
@@ -84,16 +87,17 @@
         <section class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 space-y-4">
             <div class="flex justify-between items-center">
                 <h2 class="font-bold text-slate-800 dark:text-white text-base">Resumo Financeiro</h2>
-                <form method="get" action="/Admin/Index">
+                <form id="form-dashboard" method="get" action="/Admin/Index">
                     <input type="hidden" name="mes" value="@mesAtual" />
                     <input type="hidden" name="ano" value="@anoAtual" />
+                    <input type="hidden" name="filtroLista" value="@filtroLista" />
                     <input type="hidden" name="statusFiltro" value="@statusFiltro" />
-                    <select name="filtro" onchange="this.form.submit()" class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none">
-                        <option value="mes" selected="@(filtroAtual == "mes")">Este Mês</option>
-                        <option value="hoje" selected="@(filtroAtual == "hoje")">Hoje</option>
-                        <option value="semana" selected="@(filtroAtual == "semana")">Últimos 7 dias</option>
-                        <option value="ano" selected="@(filtroAtual == "ano")">Este Ano</option>
-                        <option value="tudo" selected="@(filtroAtual == "tudo")">Todo o Período</option>
+                    <select name="filtroFinanceiro" onchange="submeterComScroll('form-dashboard')" class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none">
+                        <option value="mes" selected="@(filtroFinanceiro == "mes")">Este Mês</option>
+                        <option value="hoje" selected="@(filtroFinanceiro == "hoje")">Hoje</option>
+                        <option value="semana" selected="@(filtroFinanceiro == "semana")">Últimos 7 dias</option>
+                        <option value="ano" selected="@(filtroFinanceiro == "ano")">Este Ano</option>
+                        <option value="tudo" selected="@(filtroFinanceiro == "tudo")">Todo o Período</option>
                     </select>
                 </form>
             </div>
@@ -119,13 +123,13 @@
                         Visão Mensal da Agenda - @nomeMes
                     </h2>
                     <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
-                        <a href="/Admin/Index?mes=@ViewBag.MesAnterior&ano=@ViewBag.AnoAnterior&filtro=@filtroAtual&statusFiltro=@statusFiltro" class="p-1 hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-700 dark:text-slate-200" title="Mês Anterior">
+                        <a onclick="salvarPosicaoScroll()" href="/Admin/Index?mes=@ViewBag.MesAnterior&ano=@ViewBag.AnoAnterior&filtroFinanceiro=@filtroFinanceiro&filtroLista=@filtroLista&statusFiltro=@statusFiltro" class="p-1 hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-700 dark:text-slate-200" title="Mês Anterior">
                             <i class="ph-bold ph-caret-left text-sm"></i>
                         </a>
-                        <a href="/Admin/Index?mes=@DateTime.Today.Month&ano=@DateTime.Today.Year&filtro=@filtroAtual&statusFiltro=@statusFiltro" class="px-2 py-0.5 text-[11px] font-bold hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-700 dark:text-slate-200" title="Mês Atual">
+                        <a onclick="salvarPosicaoScroll()" href="/Admin/Index?mes=@DateTime.Today.Month&ano=@DateTime.Today.Year&filtroFinanceiro=@filtroFinanceiro&filtroLista=@filtroLista&statusFiltro=@statusFiltro" class="px-2 py-0.5 text-[11px] font-bold hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-700 dark:text-slate-200" title="Mês Atual">
                             Hoje
                         </a>
-                        <a href="/Admin/Index?mes=@ViewBag.MesProximo&ano=@ViewBag.AnoProximo&filtro=@filtroAtual&statusFiltro=@statusFiltro" class="p-1 hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-700 dark:text-slate-200" title="Próximo Mês">
+                        <a onclick="salvarPosicaoScroll()" href="/Admin/Index?mes=@ViewBag.MesProximo&ano=@ViewBag.AnoProximo&filtroFinanceiro=@filtroFinanceiro&filtroLista=@filtroLista&statusFiltro=@statusFiltro" class="p-1 hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-700 dark:text-slate-200" title="Próximo Mês">
                             <i class="ph-bold ph-caret-right text-sm"></i>
                         </a>
                     </div>
@@ -158,7 +162,7 @@
                     bool bloqueioTotal = bloqueiosDia.Any(b => b.Hora == null);
                     bool bloqueioParcial = bloqueiosDia.Any(b => b.Hora != null);
 
-                    var agendamentosDia = Model.Where(a => a.Data == dataAtual).ToList();
+                    var agendamentosDia = todosCalendario.Where(a => a.Data == dataAtual).ToList();
 
                     string estiloDia = "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700";
 
@@ -233,14 +237,24 @@
             </div>
         </div>
 
-        <!-- Controle da Agenda (Liberar / Bloquear) -->
+        <!-- Controle da Agenda (Liberar por Dia/Semana/Mês e Bloquear) -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <section class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 space-y-4">
                 <h2 class="font-bold text-slate-900 dark:text-white">Liberar Agenda</h2>
                 <form method="post" action="/Admin/SalvarDiaAberto" class="space-y-3">
-                    <div>
-                        <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Data a Abrir</label>
-                        <input type="date" name="Data" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-white" />
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">A partir da Data</label>
+                            <input type="date" name="Data" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-white" />
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Período a Liberar</label>
+                            <select name="tipoAbertura" class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-white">
+                                <option value="dia">Apenas este Dia</option>
+                                <option value="semana">1 Semana (7 dias)</option>
+                                <option value="mes">1 Mês (30 dias)</option>
+                            </select>
+                        </div>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
@@ -309,8 +323,8 @@
                                     <td class="p-2 font-semibold">@s.Nome <span class="text-[10px] text-slate-400">(@s.Tempo)</span></td>
                                     <td class="p-2 font-bold text-brand">R$ @s.Preco.ToString("N2", culturePt)</td>
                                     <td class="p-2 text-right">
-                                        <button onclick="editarServico(@s.Id, '@s.Nome', '@s.Preco.ToString(CultureInfo.InvariantCulture)', '@s.Tempo')" class="text-blue-500 font-bold mr-2 hover:underline">Editar</button>
-                                        <form method="post" action="/Admin/ExcluirServico" class="inline" onsubmit="return confirm('Excluir serviço?')">
+                                        <button type="button" onclick="editarServico(@s.Id, '@s.Nome', '@s.Preco.ToString(CultureInfo.InvariantCulture)', '@s.Tempo')" class="text-blue-500 font-bold mr-2 hover:underline">Editar</button>
+                                        <form method="post" action="/Admin/ExcluirServico" class="inline" onsubmit="return confirmarComScroll('Excluir serviço?')">
                                             <input type="hidden" name="id" value="@s.Id" />
                                             <button type="submit" class="text-red-500 font-bold hover:underline">Excluir</button>
                                         </form>
@@ -355,8 +369,8 @@
                                     <td class="p-2 font-bold text-brand">R$ @p.Preco.ToString("N2", culturePt)</td>
                                     <td class="p-2">@p.Quantidade</td>
                                     <td class="p-2 text-right">
-                                        <button onclick="editarProduto(@p.Id, '@p.Nome', '@p.Preco.ToString(CultureInfo.InvariantCulture)', @p.Quantidade)" class="text-blue-500 font-bold mr-2 hover:underline">Editar</button>
-                                        <form method="post" action="/Admin/ExcluirProduto" class="inline" onsubmit="return confirm('Excluir produto?')">
+                                        <button type="button" onclick="editarProduto(@p.Id, '@p.Nome', '@p.Preco.ToString(CultureInfo.InvariantCulture)', @p.Quantidade)" class="text-blue-500 font-bold mr-2 hover:underline">Editar</button>
+                                        <form method="post" action="/Admin/ExcluirProduto" class="inline" onsubmit="return confirmarComScroll('Excluir produto?')">
                                             <input type="hidden" name="id" value="@p.Id" />
                                             <button type="submit" class="text-red-500 font-bold hover:underline">Excluir</button>
                                         </form>
@@ -374,22 +388,20 @@
             <div class="p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <h2 class="font-bold text-slate-900 dark:text-white">Agenda de Clientes</h2>
                 
-                <!-- Formulário de Filtros Combinados com Manutenção de Scroll -->
-                <form id="form-filtros" method="get" action="/Admin/Index" class="flex flex-wrap items-center gap-2">
+                <!-- Formulário de Filtros da Lista -->
+                <form id="form-filtros-lista" method="get" action="/Admin/Index" class="flex flex-wrap items-center gap-2">
                     <input type="hidden" name="mes" value="@mesAtual" />
                     <input type="hidden" name="ano" value="@anoAtual" />
+                    <input type="hidden" name="filtroFinanceiro" value="@filtroFinanceiro" />
                     
-                    <!-- Filtro de Período (Dia, Semana, Mês, etc.) -->
-                    <select name="filtro" onchange="salvarScrollEEnviar()" class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none">
-                        <option value="hoje" selected="@(filtroAtual == "hoje")">📅 Apenas Hoje</option>
-                        <option value="semana" selected="@(filtroAtual == "semana")">📅 Últimos 7 Dias</option>
-                        <option value="mes" selected="@(filtroAtual == "mes")">📅 Este Mês</option>
-                        <option value="ano" selected="@(filtroAtual == "ano")">📅 Este Ano</option>
-                        <option value="tudo" selected="@(filtroAtual == "tudo")">📅 Todo o Período</option>
+                    <select name="filtroLista" onchange="submeterComScroll('form-filtros-lista')" class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none">
+                        <option value="tudo" selected="@(filtroLista == "tudo")">📅 Todas as Datas</option>
+                        <option value="hoje" selected="@(filtroLista == "hoje")">📅 Apenas Hoje</option>
+                        <option value="semana" selected="@(filtroLista == "semana")">📅 Últimos 7 Dias</option>
+                        <option value="mes" selected="@(filtroLista == "mes")">📅 Este Mês</option>
                     </select>
 
-                    <!-- Filtro de Status -->
-                    <select name="statusFiltro" onchange="salvarScrollEEnviar()" class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none">
+                    <select name="statusFiltro" onchange="submeterComScroll('form-filtros-lista')" class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-700 dark:text-slate-200 focus:outline-none">
                         <option value="" selected="@(string.IsNullOrEmpty(statusFiltro))">🔍 Todos os Status</option>
                         <option value="pendente" selected="@(statusFiltro == "pendente")">Pendentes</option>
                         <option value="concluido" selected="@(statusFiltro == "concluido")">Concluídos</option>
@@ -410,6 +422,12 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        @if (!Model.Any())
+                        {
+                            <tr>
+                                <td colspan="5" class="p-8 text-center text-slate-400 italic">Nenhum registro encontrado para os filtros selecionados.</td>
+                            </tr>
+                        }
                         @foreach (var item in Model)
                         {
                             <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-950/40">
@@ -456,7 +474,7 @@
                                                 <button type="submit" title="Marcar Falta" class="px-2 py-1 bg-yellow-50 text-yellow-600 rounded border border-yellow-200 font-bold hover:bg-yellow-100">✖ Falta</button>
                                             </form>
                                         }
-                                        <form method="post" action="/Admin/ExcluirAgendamento" onsubmit="return confirm('Excluir este agendamento?')">
+                                        <form method="post" action="/Admin/ExcluirAgendamento" onsubmit="return confirmarComScroll('Excluir este agendamento?')">
                                             <input type="hidden" name="id" value="@item.Id" />
                                             <button type="submit" title="Excluir Agendamento" class="px-2 py-1 bg-red-50 text-red-600 rounded border border-red-200 font-bold hover:bg-red-100">🗑 Excluir</button>
                                         </form>
@@ -475,20 +493,39 @@
     </div>
 
     <script>
-        // Funções para manter a posição da tela (Scroll) ao filtrar
-        function salvarScrollEEnviar() {
-            localStorage.setItem('scrollpos', window.scrollY);
-            document.getElementById('form-filtros').submit();
+        // --- CONTROLE GLOBAL DE POSIÇÃO DE SCROLL ---
+        function salvarPosicaoScroll() {
+            sessionStorage.setItem('adminScrollPos', window.scrollY);
         }
 
-        document.addEventListener("DOMContentLoaded", function() {
-            const scrollpos = localStorage.getItem('scrollpos');
-            if (scrollpos) {
-                window.scrollTo(0, parseInt(scrollpos));
-                localStorage.removeItem('scrollpos');
+        function submeterComScroll(formId) {
+            salvarPosicaoScroll();
+            document.getElementById(formId).submit();
+        }
+
+        function confirmarComScroll(mensagem) {
+            if (confirm(mensagem)) {
+                salvarPosicaoScroll();
+                return true;
+            }
+            return false;
+        }
+
+        // Intercepta automaticamente TODOS os envios de formulários da página
+        document.addEventListener("submit", function () {
+            salvarPosicaoScroll();
+        });
+
+        // Restaura a posição exata ao carregar a página
+        window.addEventListener("load", function () {
+            const savedScroll = sessionStorage.getItem('adminScrollPos');
+            if (savedScroll !== null) {
+                window.scrollTo({ top: parseInt(savedScroll), behavior: 'instant' });
+                sessionStorage.removeItem('adminScrollPos');
             }
         });
 
+        // --- MODAL DO CALENDÁRIO ---
         function abrirModalDia(dataStr, estaAberto, horaInicio, horaFim, bloqueiosStr, agendamentosStr) {
             document.getElementById('modal-data-titulo').innerText = dataStr;
 

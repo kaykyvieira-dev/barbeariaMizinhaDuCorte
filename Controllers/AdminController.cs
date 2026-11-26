@@ -24,24 +24,70 @@ public class AdminController : Controller
         _configuration = configuration;
     }
 
-    public async Task<IActionResult> Index(string filtro = "mes", int? mes = null, int? ano = null, string statusFiltro = null)
+    private DateTime ObterHoraBrasilia()
     {
-        var query = _context.Agendamentos.AsQueryable();
-
-        // Filtro por Status (pendente, concluido, falta, etc.)
-        if (!string.IsNullOrEmpty(statusFiltro))
+        try
         {
-            query = query.Where(a => a.Status == statusFiltro);
+            var fuso = TimeZoneInfo.FindSystemTimeZoneById("E. South America Standard Time");
+            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, fuso);
         }
+        catch
+        {
+            return DateTime.UtcNow.AddHours(-3);
+        }
+    }
 
-        var agendamentos = await query
+    public async Task<IActionResult> Index(
+        string filtroFinanceiro = "mes",
+        string filtroLista = "tudo",
+        string statusFiltro = "",
+        int? mes = null,
+        int? ano = null)
+    {
+        DateTime agoraBrasilia = ObterHoraBrasilia();
+        DateOnly hojeDateOnly = DateOnly.FromDateTime(agoraBrasilia.Date);
+
+        // Todos os agendamentos para o Calendário e Dashboard
+        var todosAgendamentos = await _context.Agendamentos
             .OrderByDescending(a => a.Data)
             .ThenByDescending(a => a.Hora)
             .ToListAsync();
 
-        DateTime hoje = DateTime.Today;
-        int anoAlvo = ano ?? hoje.Year;
-        int mesAlvo = mes ?? hoje.Month;
+        // 1. Cálculo do Dashboard Financeiro
+        var concluidosFinanceiro = todosAgendamentos.Where(a => a.Status == "concluido");
+
+        if (filtroFinanceiro == "hoje")
+            concluidosFinanceiro = concluidosFinanceiro.Where(a => a.Data == hojeDateOnly);
+        else if (filtroFinanceiro == "semana")
+            concluidosFinanceiro = concluidosFinanceiro.Where(a => a.Data >= hojeDateOnly.AddDays(-7) && a.Data <= hojeDateOnly);
+        else if (filtroFinanceiro == "mes")
+            concluidosFinanceiro = concluidosFinanceiro.Where(a => a.Data.Month == hojeDateOnly.Month && a.Data.Year == hojeDateOnly.Year);
+        else if (filtroFinanceiro == "ano")
+            concluidosFinanceiro = concluidosFinanceiro.Where(a => a.Data.Year == hojeDateOnly.Year);
+
+        ViewBag.Faturamento = concluidosFinanceiro.Sum(a => a.PrecoServico);
+        ViewBag.TotalClientes = concluidosFinanceiro.Count();
+        ViewBag.FiltroFinanceiro = filtroFinanceiro;
+
+        // 2. Filtragem da Tabela Agenda de Clientes (Período + Status)
+        IEnumerable<Agendamento> listaFiltrada = todosAgendamentos;
+
+        if (filtroLista == "hoje")
+            listaFiltrada = listaFiltrada.Where(a => a.Data == hojeDateOnly);
+        else if (filtroLista == "semana")
+            listaFiltrada = listaFiltrada.Where(a => a.Data >= hojeDateOnly.AddDays(-7) && a.Data <= hojeDateOnly);
+        else if (filtroLista == "mes")
+            listaFiltrada = listaFiltrada.Where(a => a.Data.Month == hojeDateOnly.Month && a.Data.Year == hojeDateOnly.Year);
+
+        if (!string.IsNullOrEmpty(statusFiltro))
+            listaFiltrada = listaFiltrada.Where(a => a.Status == statusFiltro);
+
+        ViewBag.FiltroLista = filtroLista;
+        ViewBag.StatusFiltro = statusFiltro;
+
+        // 3. Configuração do Calendário Mensal
+        int anoAlvo = ano ?? hojeDateOnly.Year;
+        int mesAlvo = mes ?? hojeDateOnly.Month;
 
         DateTime dtRef = new DateTime(anoAlvo, mesAlvo, 1);
         var culturePt = new CultureInfo("pt-BR");
@@ -58,37 +104,18 @@ public class AdminController : Controller
         ViewBag.MesProximo = dtProximo.Month;
         ViewBag.AnoProximo = dtProximo.Year;
 
-        DateOnly hojeDateOnly = DateOnly.FromDateTime(hoje);
-        var concluidos = agendamentos.Where(a => a.Status == "concluido");
-
-        if (filtro == "hoje")
-            concluidos = concluidos.Where(a => a.Data == hojeDateOnly);
-        else if (filtro == "semana")
-            concluidos = concluidos.Where(a => a.Data >= hojeDateOnly.AddDays(-7));
-        else if (filtro == "mes")
-            concluidos = concluidos.Where(a => a.Data.Month == hojeDateOnly.Month && a.Data.Year == hojeDateOnly.Year);
-        else if (filtro == "ano")
-            concluidos = concluidos.Where(a => a.Data.Year == hojeDateOnly.Year);
-
-        ViewBag.Faturamento = concluidos.Sum(a => a.PrecoServico);
-        ViewBag.TotalClientes = concluidos.Count();
-        ViewBag.FiltroAtual = filtro;
-        ViewBag.StatusFiltro = statusFiltro;
-
+        ViewBag.TodosAgendamentosCalendario = todosAgendamentos;
         ViewBag.Servicos = await _context.Servicos.OrderBy(s => s.Nome).ToListAsync();
         ViewBag.Produtos = await _context.Produtos.OrderBy(p => p.Nome).ToListAsync();
         ViewBag.DiasAbertos = await _context.DiasAbertos.ToListAsync();
         ViewBag.Bloqueios = await _context.Bloqueios.ToListAsync();
 
-        return View(agendamentos);
+        return View(listaFiltrada.ToList());
     }
-
-    // --- NOVA FUNCIONALIDADE: VENDA RÁPIDA DE BALCÃO ---
 
     [HttpGet]
     public async Task<IActionResult> VendaBalcao()
     {
-        // Lista apenas produtos que possuem estoque maior que zero
         ViewBag.Produtos = await _context.Produtos
             .Where(p => p.Quantidade > 0)
             .OrderBy(p => p.Nome)
@@ -107,83 +134,74 @@ public class AdminController : Controller
             return RedirectToAction(nameof(VendaBalcao));
         }
 
-        // Obtém o horário local exato para evitar divergência de fuso horário na nuvem
-        var agoraLocal = DateTime.Now;
+        var agoraBrasilia = ObterHoraBrasilia();
 
-        // Registra a venda de balcão diretamente como concluída com data e hora exatas
         var novaVenda = new Agendamento
         {
             NomeCliente = string.IsNullOrEmpty(nomeCliente) ? "Cliente Balcão" : nomeCliente,
             Telefone = string.IsNullOrEmpty(telefone) ? "Não informado" : telefone,
             ServicoNome = $"Produto: {produto.Nome}",
             PrecoServico = produto.Preco,
-            Data = DateOnly.FromDateTime(agoraLocal.Date),
-            Hora = TimeOnly.FromDateTime(agoraLocal),
+            Data = DateOnly.FromDateTime(agoraBrasilia.Date),
+            Hora = TimeOnly.FromDateTime(agoraBrasilia),
             Status = "concluido"
         };
 
-        // Dá baixa imediata no estoque do produto
         produto.Quantidade -= 1;
         _context.Produtos.Update(produto);
 
         _context.Agendamentos.Add(novaVenda);
         await _context.SaveChangesAsync();
 
-        TempData["Sucesso"] = $"Venda de {produto.Nome} registrada com sucesso!";
         return RedirectToAction(nameof(Index));
     }
 
-    // ---------------------------------------------------
-
-    [HttpGet]
-    [AllowAnonymous]
-    public IActionResult Login()
-    {
-        if (User.Identity != null && User.Identity.IsAuthenticated)
-            return RedirectToAction(nameof(Index));
-
-        return View();
-    }
-
     [HttpPost]
-    [AllowAnonymous]
-    public async Task<IActionResult> Login(string usuario, string senha)
+    public async Task<IActionResult> SalvarDiaAberto(DateOnly Data, TimeOnly HoraInicio, TimeOnly HoraFim, string tipoAbertura = "dia")
     {
-        string supabaseUrl = (_configuration["Supabase:Url"] ?? string.Empty).Trim().TrimEnd('/');
-        string supabaseKey = (_configuration["Supabase:AnonKey"] ?? string.Empty).Trim();
-
-        using var httpClient = new HttpClient();
-        httpClient.DefaultRequestHeaders.Add("apikey", supabaseKey);
-
-        var payload = new { email = usuario, password = senha };
-        var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-        var response = await httpClient.PostAsync($"{supabaseUrl}/auth/v1/token?grant_type=password", content);
-
-        if (response.IsSuccessStatusCode)
+        int totalDias = tipoAbertura switch
         {
-            var claims = new List<Claim>
+            "semana" => 7,
+            "mes" => 30,
+            _ => 1
+        };
+
+        var datasExistentes = await _context.DiasAbertos
+            .Where(d => d.Data >= Data && d.Data < Data.AddDays(totalDias))
+            .ToListAsync();
+
+        for (int i = 0; i < totalDias; i++)
+        {
+            DateOnly dataAtual = Data.AddDays(i);
+            var registroExistente = datasExistentes.FirstOrDefault(d => d.Data == dataAtual);
+
+            if (registroExistente != null)
             {
-                new Claim(ClaimTypes.Name, usuario),
-                new Claim(ClaimTypes.Role, "Admin")
-            };
-
-            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
-            var principal = new ClaimsPrincipal(identity);
-
-            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
-
-            return RedirectToAction(nameof(Index));
+                registroExistente.HoraInicio = HoraInicio;
+                registroExistente.HoraFim = HoraFim;
+                _context.DiasAbertos.Update(registroExistente);
+            }
+            else
+            {
+                _context.DiasAbertos.Add(new DiaAberto
+                {
+                    Data = dataAtual,
+                    HoraInicio = HoraInicio,
+                    HoraFim = HoraFim
+                });
+            }
         }
 
-        ViewBag.Erro = "E-mail ou senha incorretos no Supabase Auth!";
-        return View();
+        await _context.SaveChangesAsync();
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
-    public async Task<IActionResult> Logout()
+    public async Task<IActionResult> SalvarBloqueio(Bloqueio bloqueio)
     {
-        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
-        return RedirectToAction("Index", "Home");
+        _context.Bloqueios.Add(bloqueio);
+        await _context.SaveChangesAsync();
+        return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
@@ -270,19 +288,54 @@ public class AdminController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpPost]
-    public async Task<IActionResult> SalvarDiaAberto(DiaAberto dia)
+    [HttpGet]
+    [AllowAnonymous]
+    public IActionResult Login()
     {
-        _context.DiasAbertos.Add(dia);
-        await _context.SaveChangesAsync();
-        return RedirectToAction(nameof(Index));
+        if (User.Identity != null && User.Identity.IsAuthenticated)
+            return RedirectToAction(nameof(Index));
+
+        return View();
     }
 
     [HttpPost]
-    public async Task<IActionResult> SalvarBloqueio(Bloqueio bloqueio)
+    [AllowAnonymous]
+    public async Task<IActionResult> Login(string usuario, string senha)
     {
-        _context.Bloqueios.Add(bloqueio);
-        await _context.SaveChangesAsync();
-        return RedirectToAction(nameof(Index));
+        string supabaseUrl = (_configuration["Supabase:Url"] ?? string.Empty).Trim().TrimEnd('/');
+        string supabaseKey = (_configuration["Supabase:AnonKey"] ?? string.Empty).Trim();
+
+        using var httpClient = new HttpClient();
+        httpClient.DefaultRequestHeaders.Add("apikey", supabaseKey);
+
+        var payload = new { email = usuario, password = senha };
+        var content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+        var response = await httpClient.PostAsync($"{supabaseUrl}/auth/v1/token?grant_type=password", content);
+
+        if (response.IsSuccessStatusCode)
+        {
+            var claims = new List<Claim>
+            {
+                new Claim(ClaimTypes.Name, usuario),
+                new Claim(ClaimTypes.Role, "Admin")
+            };
+
+            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            var principal = new ClaimsPrincipal(identity);
+
+            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
+
+            return RedirectToAction(nameof(Index));
+        }
+
+        ViewBag.Erro = "E-mail ou senha incorretos no Supabase Auth!";
+        return View();
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return RedirectToAction("Index", "Home");
     }
 }

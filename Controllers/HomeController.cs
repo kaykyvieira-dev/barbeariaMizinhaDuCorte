@@ -14,17 +14,35 @@ public class HomeController : Controller
         _context = context;
     }
 
+    private DateTime ObterHoraBrasilia()
+    {
+        try
+        {
+            var fuso = TimeZoneInfo.FindSystemTimeZoneById("E. South America Standard Time");
+            return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, fuso);
+        }
+        catch
+        {
+            return DateTime.UtcNow.AddHours(-3);
+        }
+    }
+
     public async Task<IActionResult> Index()
     {
+        var hojeBrasilia = DateOnly.FromDateTime(ObterHoraBrasilia().Date);
+
         ViewBag.Servicos = await _context.Servicos.OrderBy(s => s.Nome).ToListAsync();
 
-        // Filtra apenas produtos com estoque maior que zero para o cliente não escolher itens esgotados
         ViewBag.Produtos = await _context.Produtos
             .Where(p => p.Quantidade > 0)
             .OrderBy(p => p.Nome)
             .ToListAsync();
 
-        ViewBag.DiasAbertos = await _context.DiasAbertos.OrderBy(d => d.Data).ToListAsync();
+        // Filtra apenas datas de hoje em diante
+        ViewBag.DiasAbertos = await _context.DiasAbertos
+            .Where(d => d.Data >= hojeBrasilia)
+            .OrderBy(d => d.Data)
+            .ToListAsync();
 
         return View();
     }
@@ -34,6 +52,12 @@ public class HomeController : Controller
     {
         if (!DateOnly.TryParse(data, out DateOnly dataSelecionada))
             return Json(new { erro = "Data inválida." });
+
+        var agoraBrasilia = ObterHoraBrasilia();
+        var hojeBrasilia = DateOnly.FromDateTime(agoraBrasilia.Date);
+
+        if (dataSelecionada < hojeBrasilia)
+            return Json(new List<string>());
 
         var diaAberto = await _context.DiasAbertos.FirstOrDefaultAsync(d => d.Data == dataSelecionada);
         if (diaAberto == null)
@@ -59,14 +83,16 @@ public class HomeController : Controller
             .ToHashSet();
 
         var horariosDisponiveis = new List<string>();
-
         TimeOnly inicio = diaAberto.HoraInicio;
         TimeOnly fim = diaAberto.HoraFim;
+        TimeOnly horaAtual = TimeOnly.FromDateTime(agoraBrasilia);
 
         while (inicio <= fim)
         {
             string slot = inicio.ToString("HH:mm");
-            if (!indisponiveis.Contains(slot))
+            bool horarioPassouHoje = (dataSelecionada == hojeBrasilia && inicio <= horaAtual);
+
+            if (!indisponiveis.Contains(slot) && !horarioPassouHoje)
             {
                 horariosDisponiveis.Add(slot);
             }
@@ -82,7 +108,6 @@ public class HomeController : Controller
         if (model == null)
             return Json(new { sucesso = false, message = "Dados inválidos." });
 
-        // Valida se o cliente escolheu pelo menos um serviço ou um produto
         if (!model.ServicoId.HasValue && !model.ProdutoId.HasValue)
             return Json(new { sucesso = false, message = "Escolha pelo menos um serviço ou produto." });
 
@@ -95,7 +120,6 @@ public class HomeController : Controller
             Status = "pendente"
         };
 
-        // 1. Processa o Serviço (se escolhido)
         if (model.ServicoId.HasValue)
         {
             var servico = await _context.Servicos.FindAsync(model.ServicoId.Value);
@@ -111,16 +135,12 @@ public class HomeController : Controller
             novoAgendamento.PrecoServico = 0;
         }
 
-        // 2. Processa o Produto (se escolhido) e dá baixa no estoque
         if (model.ProdutoId.HasValue)
         {
             var produto = await _context.Produtos.FindAsync(model.ProdutoId.Value);
             if (produto != null && produto.Quantidade > 0)
             {
-                // Soma o preço do produto ao total do atendimento/venda
                 novoAgendamento.PrecoServico += produto.Preco;
-
-                // Dá baixa no estoque
                 produto.Quantidade -= 1;
                 _context.Produtos.Update(produto);
             }
@@ -137,7 +157,6 @@ public class HomeController : Controller
     }
 }
 
-// Classe auxiliar para receber os IDs vindos do JavaScript do Front-End
 public class AgendamentoRequest
 {
     public string NomeCliente { get; set; } = string.Empty;
