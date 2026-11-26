@@ -47,13 +47,11 @@ public class AdminController : Controller
         DateTime agoraBrasilia = ObterHoraBrasilia();
         DateOnly hojeDateOnly = DateOnly.FromDateTime(agoraBrasilia.Date);
 
-        // Todos os agendamentos para o Calendário e Dashboard
         var todosAgendamentos = await _context.Agendamentos
             .OrderByDescending(a => a.Data)
             .ThenByDescending(a => a.Hora)
             .ToListAsync();
 
-        // 1. Cálculo do Dashboard Financeiro
         var concluidosFinanceiro = todosAgendamentos.Where(a => a.Status == "concluido");
 
         if (filtroFinanceiro == "hoje")
@@ -69,7 +67,6 @@ public class AdminController : Controller
         ViewBag.TotalClientes = concluidosFinanceiro.Count();
         ViewBag.FiltroFinanceiro = filtroFinanceiro;
 
-        // 2. Filtragem da Tabela Agenda de Clientes (Período + Status)
         IEnumerable<Agendamento> listaFiltrada = todosAgendamentos;
 
         if (filtroLista == "hoje")
@@ -85,13 +82,13 @@ public class AdminController : Controller
         ViewBag.FiltroLista = filtroLista;
         ViewBag.StatusFiltro = statusFiltro;
 
-        // 3. Configuração do Calendário Mensal
         int anoAlvo = ano ?? hojeDateOnly.Year;
         int mesAlvo = mes ?? hojeDateOnly.Month;
 
         DateTime dtRef = new DateTime(anoAlvo, mesAlvo, 1);
         var culturePt = new CultureInfo("pt-BR");
 
+        ViewBag.HojeBrasilia = hojeDateOnly;
         ViewBag.MesAtual = mesAlvo;
         ViewBag.AnoAtual = anoAlvo;
         ViewBag.NomeMes = dtRef.ToString("MMMM yyyy", culturePt);
@@ -107,8 +104,8 @@ public class AdminController : Controller
         ViewBag.TodosAgendamentosCalendario = todosAgendamentos;
         ViewBag.Servicos = await _context.Servicos.OrderBy(s => s.Nome).ToListAsync();
         ViewBag.Produtos = await _context.Produtos.OrderBy(p => p.Nome).ToListAsync();
-        ViewBag.DiasAbertos = await _context.DiasAbertos.ToListAsync();
-        ViewBag.Bloqueios = await _context.Bloqueios.ToListAsync();
+        ViewBag.DiasAbertos = await _context.DiasAbertos.OrderBy(d => d.Data).ToListAsync();
+        ViewBag.Bloqueios = await _context.Bloqueios.OrderBy(b => b.Data).ThenBy(b => b.Hora).ToListAsync();
 
         return View(listaFiltrada.ToList());
     }
@@ -197,10 +194,34 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    public async Task<IActionResult> FecharDiaAberto(long id)
+    {
+        var dia = await _context.DiasAbertos.FindAsync(id);
+        if (dia != null)
+        {
+            _context.DiasAbertos.Remove(dia);
+            await _context.SaveChangesAsync();
+        }
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
     public async Task<IActionResult> SalvarBloqueio(Bloqueio bloqueio)
     {
         _context.Bloqueios.Add(bloqueio);
         await _context.SaveChangesAsync();
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> RemoverBloqueio(long id)
+    {
+        var bloqueio = await _context.Bloqueios.FindAsync(id);
+        if (bloqueio != null)
+        {
+            _context.Bloqueios.Remove(bloqueio);
+            await _context.SaveChangesAsync();
+        }
         return RedirectToAction(nameof(Index));
     }
 

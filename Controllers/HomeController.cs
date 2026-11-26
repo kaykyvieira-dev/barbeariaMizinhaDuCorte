@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MizinhaDuCorte.Data;
@@ -27,6 +28,30 @@ public class HomeController : Controller
         }
     }
 
+    private static bool TelefoneBrasileiroValido(string telefone, out string telefoneLimpo)
+    {
+        telefoneLimpo = Regex.Replace(telefone ?? string.Empty, @"\D", "");
+
+        if (telefoneLimpo.Length != 10 && telefoneLimpo.Length != 11)
+            return false;
+
+        if (new string(telefoneLimpo[0], telefoneLimpo.Length) == telefoneLimpo)
+            return false;
+
+        int ddd = int.Parse(telefoneLimpo.Substring(0, 2));
+        if (ddd < 11 || ddd > 99)
+            return false;
+
+        if (telefoneLimpo.Length == 11 && telefoneLimpo[2] != '9')
+            return false;
+
+        string numeroSemDdd = telefoneLimpo.Substring(2);
+        if (new string(numeroSemDdd[0], numeroSemDdd.Length) == numeroSemDdd)
+            return false;
+
+        return true;
+    }
+
     public async Task<IActionResult> Index()
     {
         var hojeBrasilia = DateOnly.FromDateTime(ObterHoraBrasilia().Date);
@@ -38,7 +63,6 @@ public class HomeController : Controller
             .OrderBy(p => p.Nome)
             .ToListAsync();
 
-        // Filtra apenas datas de hoje em diante
         ViewBag.DiasAbertos = await _context.DiasAbertos
             .Where(d => d.Data >= hojeBrasilia)
             .OrderBy(d => d.Data)
@@ -103,68 +127,71 @@ public class HomeController : Controller
     }
 
     [HttpPost]
-    public async Task<IActionResult> CriarAgendamento([FromBody] AgendamentoRequest model)
+    public async Task<IActionResult> ConfirmarAgendamentoComComprovante([FromBody] AgendamentoServicoRequest model)
     {
-        if (model == null)
-            return Json(new { sucesso = false, message = "Dados inválidos." });
+        if (model == null || string.IsNullOrWhiteSpace(model.NomeCliente) || model.NomeCliente.Trim().Length < 3)
+            return Json(new { sucesso = false, message = "Informe seu nome completo." });
 
-        if (!model.ServicoId.HasValue && !model.ProdutoId.HasValue)
-            return Json(new { sucesso = false, message = "Escolha pelo menos um serviço ou produto." });
+        if (!TelefoneBrasileiroValido(model.Telefone, out string telefoneLimpo))
+            return Json(new { sucesso = false, message = "Informe um número de WhatsApp válido com DDD (ex: (16) 99999-8888)." });
+
+        if (!model.ComprovanteEnviado)
+            return Json(new { sucesso = false, message = "Envie o comprovante pelo WhatsApp antes de confirmar o agendamento." });
+
+        if (!DateOnly.TryParse(model.Data, out DateOnly dataAgendamento) || !TimeOnly.TryParse(model.Hora, out TimeOnly horaAgendamento))
+            return Json(new { sucesso = false, message = "Data ou horário inválido." });
+
+        var agoraBrasilia = ObterHoraBrasilia();
+        var hojeBrasilia = DateOnly.FromDateTime(agoraBrasilia.Date);
+
+        if (dataAgendamento < hojeBrasilia)
+            return Json(new { sucesso = false, message = "Não é possível agendar em datas passadas." });
+
+        if (dataAgendamento == hojeBrasilia && horaAgendamento <= TimeOnly.FromDateTime(agoraBrasilia))
+            return Json(new { sucesso = false, message = "Esse horário já passou. Escolha outro horário disponível." });
+
+        var diaAberto = await _context.DiasAbertos.FirstOrDefaultAsync(d => d.Data == dataAgendamento);
+        if (diaAberto == null)
+            return Json(new { sucesso = false, message = "A agenda para essa data não está aberta." });
+
+        bool bloqueado = await _context.Bloqueios.AnyAsync(b =>
+            b.Data == dataAgendamento && (b.Hora == null || b.Hora == horaAgendamento));
+        if (bloqueado)
+            return Json(new { sucesso = false, message = "Esse horário ou dia foi bloqueado na agenda." });
+
+        bool jaOcupado = await _context.Agendamentos.AnyAsync(a =>
+            a.Data == dataAgendamento && a.Hora == horaAgendamento && a.Status != "falta");
+        if (jaOcupado)
+            return Json(new { sucesso = false, message = "Esse horário acabou de ser reservado por outro cliente. Escolha outro horário." });
+
+        var servico = await _context.Servicos.FindAsync(model.ServicoId);
+        if (servico == null)
+            return Json(new { sucesso = false, message = "Selecione um serviço válido." });
 
         var novoAgendamento = new Agendamento
         {
-            NomeCliente = model.NomeCliente,
-            Telefone = model.Telefone,
-            Data = DateOnly.Parse(model.Data),
-            Hora = TimeOnly.Parse(model.Hora),
+            NomeCliente = model.NomeCliente.Trim(),
+            Telefone = telefoneLimpo,
+            ServicoNome = servico.Nome,
+            PrecoServico = servico.Preco,
+            Data = dataAgendamento,
+            Hora = horaAgendamento,
             Status = "pendente"
         };
-
-        if (model.ServicoId.HasValue)
-        {
-            var servico = await _context.Servicos.FindAsync(model.ServicoId.Value);
-            if (servico != null)
-            {
-                novoAgendamento.ServicoNome = servico.Nome;
-                novoAgendamento.PrecoServico = servico.Preco;
-            }
-        }
-        else
-        {
-            novoAgendamento.ServicoNome = "Apenas Compra de Produto";
-            novoAgendamento.PrecoServico = 0;
-        }
-
-        if (model.ProdutoId.HasValue)
-        {
-            var produto = await _context.Produtos.FindAsync(model.ProdutoId.Value);
-            if (produto != null && produto.Quantidade > 0)
-            {
-                novoAgendamento.PrecoServico += produto.Preco;
-                produto.Quantidade -= 1;
-                _context.Produtos.Update(produto);
-            }
-            else
-            {
-                return Json(new { sucesso = false, message = "Produto esgotado ou inválido." });
-            }
-        }
 
         _context.Agendamentos.Add(novoAgendamento);
         await _context.SaveChangesAsync();
 
-        return Json(new { sucesso = true, message = "Solicitação realizada com sucesso!" });
+        return Json(new { sucesso = true, message = "Agendamento registrado após envio do comprovante!" });
     }
 }
 
-public class AgendamentoRequest
+public class AgendamentoServicoRequest
 {
     public string NomeCliente { get; set; } = string.Empty;
     public string Telefone { get; set; } = string.Empty;
-    public long? ServicoId { get; set; }
-    public string ServicoNome { get; set; } = string.Empty;
-    public decimal PrecoServico { get; set; }
-    public long? ProdutoId { get; set; }
+    public long ServicoId { get; set; }
     public string Data { get; set; } = string.Empty;
     public string Hora { get; set; } = string.Empty;
+    public bool ComprovanteEnviado { get; set; }
 }

@@ -20,8 +20,24 @@
     string filtroLista = ViewBag.FiltroLista as string ?? "tudo";
     string statusFiltro = ViewBag.StatusFiltro as string ?? "";
 
-    int mesAtual = ViewBag.MesAtual != null ? (int)ViewBag.MesAtual : DateTime.Today.Month;
-    int anoAtual = ViewBag.AnoAtual != null ? (int)ViewBag.AnoAtual : DateTime.Today.Year;
+    DateOnly hojeBr = ViewBag.HojeBrasilia is DateOnly h ? h : DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3).Date);
+    var clientesHoje = todosCalendario
+        .Where(a => a.Data == hojeBr)
+        .OrderBy(a => a.Hora)
+        .ToList();
+
+    var proximosDiasAbertos = diasAbertos
+        .Where(d => d.Data >= hojeBr)
+        .Take(8)
+        .ToList();
+
+    var proximosBloqueios = bloqueios
+        .Where(b => b.Data >= hojeBr)
+        .Take(8)
+        .ToList();
+
+    int mesAtual = ViewBag.MesAtual != null ? (int)ViewBag.MesAtual : hojeBr.Month;
+    int anoAtual = ViewBag.AnoAtual != null ? (int)ViewBag.AnoAtual : hojeBr.Year;
     string nomeMes = ViewBag.NomeMes as string ?? "";
 
     int diasNoMes = DateTime.DaysInMonth(anoAtual, mesAtual);
@@ -55,7 +71,6 @@
 </head>
 <body class="bg-[#f1f5f9] dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen transition-colors">
 
-    <!-- Topo Amarelo Ouro -->
     <header class="bg-[#eab308] text-slate-950 px-8 py-4 flex justify-between items-center shadow-md">
         <h1 class="font-bold text-lg">Painel de Controle - MizinhaDuCorte</h1>
         <div class="flex items-center gap-4 text-sm font-semibold">
@@ -72,7 +87,6 @@
 
     <div class="max-w-6xl mx-auto p-6 md:p-8 space-y-8">
 
-        <!-- Atalho de Ação Rápida: Venda de Balcão -->
         <div class="flex justify-between items-center bg-white dark:bg-slate-900 p-4 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800">
             <div>
                 <h3 class="font-bold text-slate-900 dark:text-white text-sm">Venda Rápida de Balcão</h3>
@@ -83,7 +97,6 @@
             </a>
         </div>
 
-        <!-- Resumo Financeiro -->
         <section class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 space-y-4">
             <div class="flex justify-between items-center">
                 <h2 class="font-bold text-slate-800 dark:text-white text-base">Resumo Financeiro</h2>
@@ -115,7 +128,70 @@
             </div>
         </section>
 
-        <!-- Calendário Mensal Visual com Navegação por Meses -->
+        <section class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 space-y-4">
+            <div class="flex justify-between items-center">
+                <div>
+                    <h2 class="font-bold text-slate-900 dark:text-white text-base">Clientes do Dia (@hojeBr.ToString("dd/MM/yyyy"))</h2>
+                    <p class="text-xs text-slate-500">Marque concluído ou falta com um clique sem rolar até o fim da página.</p>
+                </div>
+                <span class="text-xs font-bold px-3 py-1 rounded-full bg-brand/20 text-amber-700 dark:text-brand">
+                    @clientesHoje.Count atendimento(s)
+                </span>
+            </div>
+
+            @if (!clientesHoje.Any())
+            {
+                <p class="text-xs text-slate-400 italic py-2">Nenhum cliente agendado ou registrado para hoje.</p>
+            }
+            else
+            {
+                <div class="divide-y divide-slate-100 dark:divide-slate-800">
+                    @foreach (var c in clientesHoje)
+                    {
+                        <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                            <div>
+                                <span class="font-bold text-slate-800 dark:text-slate-100">@c.Hora.ToString("HH:mm") - @c.NomeCliente</span>
+                                <span class="block text-slate-500">@c.ServicoNome • <strong class="text-brand">R$ @c.PrecoServico.ToString("N2", culturePt)</strong></span>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                @if (c.Status == "concluido")
+                                {
+                                    <span class="px-2.5 py-1 bg-green-100 dark:bg-green-500/20 text-green-700 dark:text-green-400 rounded-full text-[10px] font-bold">Concluído</span>
+                                }
+                                else if (c.Status == "falta")
+                                {
+                                    <span class="px-2.5 py-1 bg-red-100 dark:bg-red-500/20 text-red-700 dark:text-red-400 rounded-full text-[10px] font-bold">Faltou</span>
+                                }
+                                else
+                                {
+                                    <span class="px-2.5 py-1 bg-yellow-100 dark:bg-yellow-500/20 text-yellow-700 dark:text-yellow-400 rounded-full text-[10px] font-bold">Pendente</span>
+                                }
+
+                                @if (c.Status != "concluido")
+                                {
+                                    <form method="post" action="/Admin/AlterarStatus" class="inline">
+                                        <input type="hidden" name="id" value="@c.Id" />
+                                        <input type="hidden" name="novoStatus" value="concluido" />
+                                        <button type="submit" class="px-2.5 py-1 bg-green-50 text-green-600 rounded-lg border border-green-200 font-bold hover:bg-green-100">✔ Concluir</button>
+                                    </form>
+                                }
+
+                                @if (c.Status != "falta")
+                                {
+                                    <form method="post" action="/Admin/AlterarStatus" class="inline">
+                                        <input type="hidden" name="id" value="@c.Id" />
+                                        <input type="hidden" name="novoStatus" value="falta" />
+                                        <button type="submit" class="px-2.5 py-1 bg-yellow-50 text-yellow-600 rounded-lg border border-yellow-200 font-bold hover:bg-yellow-100">✖ Falta</button>
+                                    </form>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+
         <section class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 space-y-4">
             <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <div class="flex items-center gap-3">
@@ -126,7 +202,7 @@
                         <a onclick="salvarPosicaoScroll()" href="/Admin/Index?mes=@ViewBag.MesAnterior&ano=@ViewBag.AnoAnterior&filtroFinanceiro=@filtroFinanceiro&filtroLista=@filtroLista&statusFiltro=@statusFiltro" class="p-1 hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-700 dark:text-slate-200" title="Mês Anterior">
                             <i class="ph-bold ph-caret-left text-sm"></i>
                         </a>
-                        <a onclick="salvarPosicaoScroll()" href="/Admin/Index?mes=@DateTime.Today.Month&ano=@DateTime.Today.Year&filtroFinanceiro=@filtroFinanceiro&filtroLista=@filtroLista&statusFiltro=@statusFiltro" class="px-2 py-0.5 text-[11px] font-bold hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-700 dark:text-slate-200" title="Mês Atual">
+                        <a onclick="salvarPosicaoScroll()" href="/Admin/Index?mes=@hojeBr.Month&ano=@hojeBr.Year&filtroFinanceiro=@filtroFinanceiro&filtroLista=@filtroLista&statusFiltro=@statusFiltro" class="px-2 py-0.5 text-[11px] font-bold hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-700 dark:text-slate-200" title="Mês Atual">
                             Hoje
                         </a>
                         <a onclick="salvarPosicaoScroll()" href="/Admin/Index?mes=@ViewBag.MesProximo&ano=@ViewBag.AnoProximo&filtroFinanceiro=@filtroFinanceiro&filtroLista=@filtroLista&statusFiltro=@statusFiltro" class="p-1 hover:bg-white dark:hover:bg-slate-700 rounded-md transition text-slate-700 dark:text-slate-200" title="Próximo Mês">
@@ -162,7 +238,7 @@
                     bool bloqueioTotal = bloqueiosDia.Any(b => b.Hora == null);
                     bool bloqueioParcial = bloqueiosDia.Any(b => b.Hora != null);
 
-                    var agendamentosDia = todosCalendario.Where(a => a.Data == dataAtual).ToList();
+                    var agendamentosDia = todosCalendario.Where(a => a.Data == dataAtual).OrderBy(a => a.Hora).ToList();
 
                     string estiloDia = "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700";
 
@@ -182,8 +258,8 @@
                     string dataFormatted = dataAtual.ToString("dd/MM/yyyy");
                     string horaInicioStr = diaAbertoObj != null ? diaAbertoObj.HoraInicio.ToString("HH:mm") : "08:00";
                     string horaFimStr = diaAbertoObj != null ? diaAbertoObj.HoraFim.ToString("HH:mm") : "20:00";
-                    string bloqueiosStr = string.Join(", ", bloqueiosDia.Where(b => b.Hora != null).Select(b => b.Hora.Value.ToString("HH:mm")));
-                    string agendamentosStr = string.Join("|", agendamentosDia.Select(a => $"{a.NomeCliente} ({a.Hora.ToString("HH:mm")} - {a.ServicoNome})"));
+                    string bloqueiosStr = string.Join(", ", bloqueiosDia.Where(b => b.Hora != null).Select(b => b.Hora!.Value.ToString("HH:mm")));
+                    string agendamentosStr = string.Join("|", agendamentosDia.Select(a => $"{a.Id}~{a.Hora.ToString("HH:mm")} - {a.NomeCliente} ({a.ServicoNome})~{a.Status}"));
 
                     <div onclick="abrirModalDia('@dataFormatted', @(estaAberto && !bloqueioTotal ? "true" : "false"), '@horaInicioStr', '@horaFimStr', '@bloqueiosStr', '@agendamentosStr')"
                          class="h-14 rounded-xl flex flex-col items-center justify-center border text-sm transition cursor-pointer hover:scale-105 @estiloDia" title="Clique para ver detalhes do dia @dataFormatted">
@@ -197,7 +273,6 @@
             </div>
         </section>
 
-        <!-- Modal de Detalhes do Dia -->
         <div id="modal-dia" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm hidden flex items-center justify-center p-4">
             <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4">
                 <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -227,7 +302,7 @@
 
                     <div class="p-3 bg-slate-50 dark:bg-slate-950 rounded-xl border border-slate-100 dark:border-slate-800 space-y-1">
                         <p class="text-[10px] font-bold text-slate-400 uppercase">Agendamentos do Dia</p>
-                        <div id="modal-agendamentos-lista" class="space-y-1 text-slate-700 dark:text-slate-300"></div>
+                        <div id="modal-agendamentos-lista" class="space-y-1.5 text-slate-700 dark:text-slate-300"></div>
                     </div>
                 </div>
 
@@ -237,7 +312,6 @@
             </div>
         </div>
 
-        <!-- Controle da Agenda (Liberar por Dia/Semana/Mês e Bloquear) -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <section class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 space-y-4">
                 <h2 class="font-bold text-slate-900 dark:text-white">Liberar Agenda</h2>
@@ -270,6 +344,29 @@
                         Confirmar Abertura
                     </button>
                 </form>
+
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                    <p class="text-[11px] font-bold text-slate-400 uppercase">Próximos Dias Liberados</p>
+                    @if (!proximosDiasAbertos.Any())
+                    {
+                        <p class="text-xs text-slate-400 italic">Nenhum dia futuro liberado.</p>
+                    }
+                    else
+                    {
+                        <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                            @foreach (var d in proximosDiasAbertos)
+                            {
+                                <div class="flex items-center justify-between text-xs bg-slate-50 dark:bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-100 dark:border-slate-800">
+                                    <span>@d.Data.ToString("dd/MM/yyyy") (@d.HoraInicio.ToString("HH:mm") - @d.HoraFim.ToString("HH:mm"))</span>
+                                    <form method="post" action="/Admin/FecharDiaAberto" class="inline" onsubmit="return confirmarComScroll('Fechar este dia aberto?')">
+                                        <input type="hidden" name="id" value="@d.Id" />
+                                        <button type="submit" class="text-rose-500 font-bold hover:underline">Fechar</button>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
             </section>
 
             <section class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 space-y-4">
@@ -287,10 +384,32 @@
                         Confirmar Bloqueio
                     </button>
                 </form>
+
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                    <p class="text-[11px] font-bold text-slate-400 uppercase">Bloqueios Ativos</p>
+                    @if (!proximosBloqueios.Any())
+                    {
+                        <p class="text-xs text-slate-400 italic">Nenhum bloqueio ativo.</p>
+                    }
+                    else
+                    {
+                        <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                            @foreach (var b in proximosBloqueios)
+                            {
+                                <div class="flex items-center justify-between text-xs bg-slate-50 dark:bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-100 dark:border-slate-800">
+                                    <span>@b.Data.ToString("dd/MM/yyyy") — <b>@(b.Hora.HasValue ? b.Hora.Value.ToString("HH:mm") : "Dia Inteiro")</b></span>
+                                    <form method="post" action="/Admin/RemoverBloqueio" class="inline" onsubmit="return confirmarComScroll('Remover este bloqueio?')">
+                                        <input type="hidden" name="id" value="@b.Id" />
+                                        <button type="submit" class="text-emerald-600 font-bold hover:underline">Desbloquear</button>
+                                    </form>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
             </section>
         </div>
 
-        <!-- CRUD de Serviços e Produtos -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <section class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 space-y-4">
                 <h2 class="font-bold text-slate-900 dark:text-white">Gerenciar Serviços</h2>
@@ -301,9 +420,10 @@
                         <input type="text" id="servico-nome" name="Nome" placeholder="Nome do Serviço" required class="col-span-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-white" />
                         <input type="text" id="servico-preco" name="Preco" placeholder="Preço (ex: 29.99)" required class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-white" />
                     </div>
-                    <div class="flex gap-3">
+                    <div class="flex gap-2">
                         <input type="text" id="servico-tempo" name="Tempo" placeholder="Duração (ex: 30 min)" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-white" />
-                        <button type="submit" id="btn-servico-salvar" class="bg-slate-900 dark:bg-brand text-white dark:text-slate-950 font-bold px-4 py-2 rounded-lg text-xs hover:opacity-90 transition">Salvar</button>
+                        <button type="submit" id="btn-servico-salvar" class="bg-slate-900 dark:bg-brand text-white dark:text-slate-950 font-bold px-4 py-2 rounded-lg text-xs hover:opacity-90 transition shrink-0">Salvar</button>
+                        <button type="button" id="btn-servico-cancelar" onclick="cancelarEdicaoServico()" class="hidden bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold px-3 py-2 rounded-lg text-xs hover:opacity-90 transition shrink-0">Cancelar</button>
                     </div>
                 </form>
 
@@ -345,9 +465,10 @@
                         <input type="text" id="produto-nome" name="Nome" placeholder="Nome do Produto" required class="col-span-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-white" />
                         <input type="text" id="produto-preco" name="Preco" placeholder="Preço (ex: 29.99)" required class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-white" />
                     </div>
-                    <div class="flex gap-3">
+                    <div class="flex gap-2">
                         <input type="number" id="produto-qtd" name="Quantidade" placeholder="Quantidade" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-white" />
-                        <button type="submit" id="btn-produto-salvar" class="bg-slate-900 dark:bg-brand text-white dark:text-slate-950 font-bold px-4 py-2 rounded-lg text-xs hover:opacity-90 transition">Salvar</button>
+                        <button type="submit" id="btn-produto-salvar" class="bg-slate-900 dark:bg-brand text-white dark:text-slate-950 font-bold px-4 py-2 rounded-lg text-xs hover:opacity-90 transition shrink-0">Salvar</button>
+                        <button type="button" id="btn-produto-cancelar" onclick="cancelarEdicaoProduto()" class="hidden bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold px-3 py-2 rounded-lg text-xs hover:opacity-90 transition shrink-0">Cancelar</button>
                     </div>
                 </form>
 
@@ -383,12 +504,10 @@
             </section>
         </div>
 
-        <!-- Agenda de Clientes com Filtros de Período e Status -->
         <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800 overflow-hidden">
             <div class="p-6 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <h2 class="font-bold text-slate-900 dark:text-white">Agenda de Clientes</h2>
 
-                <!-- Formulário de Filtros da Lista -->
                 <form id="form-filtros-lista" method="get" action="/Admin/Index" class="flex flex-wrap items-center gap-2">
                     <input type="hidden" name="mes" value="@mesAtual" />
                     <input type="hidden" name="ano" value="@anoAtual" />
@@ -415,7 +534,7 @@
                     <thead class="bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 font-bold border-b border-slate-100 dark:border-slate-800 uppercase">
                         <tr>
                             <th class="p-4">Cliente</th>
-                            <th class="p-4">Serviço / Produto / Valor</th>
+                            <th class="p-4">Serviço / Valor</th>
                             <th class="p-4">Data / Hora</th>
                             <th class="p-4 text-center">Status</th>
                             <th class="p-4 text-right">Ações</th>
@@ -493,7 +612,6 @@
     </div>
 
     <script>
-            // --- CONTROLE GLOBAL DE POSIÇÃO DE SCROLL ---
             function salvarPosicaoScroll() {
                 sessionStorage.setItem('adminScrollPos', window.scrollY);
             }
@@ -511,12 +629,10 @@
                 return false;
             }
 
-            // Intercepta automaticamente TODOS os envios de formulários da página
             document.addEventListener("submit", function () {
                 salvarPosicaoScroll();
             });
 
-            // Restaura a posição exata ao carregar a página
             window.addEventListener("load", function () {
                 const savedScroll = sessionStorage.getItem('adminScrollPos');
                 if (savedScroll !== null) {
@@ -525,7 +641,6 @@
                 }
             });
 
-            // --- MODAL DO CALENDÁRIO ---
             function abrirModalDia(dataStr, estaAberto, horaInicio, horaFim, bloqueiosStr, agendamentosStr) {
                 document.getElementById('modal-data-titulo').innerText = dataStr;
 
@@ -565,7 +680,35 @@
                 const agendamentosDiv = document.getElementById('modal-agendamentos-lista');
                 if (agendamentosStr && agendamentosStr.trim() !== '') {
                     const listaAg = agendamentosStr.split('|');
-                    agendamentosDiv.innerHTML = listaAg.map(a => `<div class="p-2 bg-white dark:bg-slate-900 rounded border border-slate-200 dark:border-slate-800 font-semibold">✂️ ${a}</div>`).join('');
+                    agendamentosDiv.innerHTML = listaAg.map(raw => {
+                        const [id, desc, status] = raw.split('~');
+                        const badge = status === 'concluido'
+                            ? '<span class="text-[10px] font-bold text-emerald-600">Concluído</span>'
+                            : status === 'falta'
+                                ? '<span class="text-[10px] font-bold text-rose-600">Faltou</span>'
+                                : '<span class="text-[10px] font-bold text-amber-600">Pendente</span>';
+
+                        return `
+                            <div class="p-2 bg-white dark:bg-slate-900 rounded border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                                <span class="font-semibold">✂️ ${desc}</span>
+                                <div class="flex items-center gap-1 shrink-0">
+                                    ${badge}
+                                    ${status !== 'concluido' ? `
+                                        <form method="post" action="/Admin/AlterarStatus" class="inline">
+                                            <input type="hidden" name="id" value="${id}" />
+                                            <input type="hidden" name="novoStatus" value="concluido" />
+                                            <button type="submit" class="px-1.5 py-0.5 bg-green-50 text-green-600 rounded border border-green-200 font-bold text-[10px]">✔</button>
+                                        </form>` : ''}
+                                    ${status !== 'falta' ? `
+                                        <form method="post" action="/Admin/AlterarStatus" class="inline">
+                                            <input type="hidden" name="id" value="${id}" />
+                                            <input type="hidden" name="novoStatus" value="falta" />
+                                            <button type="submit" class="px-1.5 py-0.5 bg-yellow-50 text-yellow-600 rounded border border-yellow-200 font-bold text-[10px]">✖</button>
+                                        </form>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
                 } else {
                     agendamentosDiv.innerHTML = '<span class="text-slate-400 italic">Nenhum agendamento para esta data.</span>';
                 }
@@ -583,6 +726,16 @@
                 document.getElementById('servico-preco').value = preco;
                 document.getElementById('servico-tempo').value = tempo;
                 document.getElementById('btn-servico-salvar').innerText = "Atualizar";
+                document.getElementById('btn-servico-cancelar').classList.remove('hidden');
+            }
+
+            function cancelarEdicaoServico() {
+                document.getElementById('servico-id').value = "0";
+                document.getElementById('servico-nome').value = "";
+                document.getElementById('servico-preco').value = "";
+                document.getElementById('servico-tempo').value = "";
+                document.getElementById('btn-servico-salvar').innerText = "Salvar";
+                document.getElementById('btn-servico-cancelar').classList.add('hidden');
             }
 
             function editarProduto(id, nome, preco, qtd) {
@@ -591,6 +744,16 @@
                 document.getElementById('produto-preco').value = preco;
                 document.getElementById('produto-qtd').value = qtd;
                 document.getElementById('btn-produto-salvar').innerText = "Atualizar";
+                document.getElementById('btn-produto-cancelar').classList.remove('hidden');
+            }
+
+            function cancelarEdicaoProduto() {
+                document.getElementById('produto-id').value = "0";
+                document.getElementById('produto-nome').value = "";
+                document.getElementById('produto-preco').value = "";
+                document.getElementById('produto-qtd').value = "";
+                document.getElementById('btn-produto-salvar').innerText = "Salvar";
+                document.getElementById('btn-produto-cancelar').classList.add('hidden');
             }
 
             document.getElementById('btn-toggle-admin-theme')?.addEventListener('click', () => {

@@ -92,12 +92,15 @@
     </div>
 </section>
 
-<!-- Secção Nossos Produtos -->
+<!-- Secção Nossos Produtos (Vitrine para compra no balcão) -->
 <section id="produtos" class="py-16 bg-white dark:bg-slate-900 text-center px-4 transition-colors">
     <div class="max-w-5xl mx-auto space-y-10">
-        <h2 class="text-3xl font-black tracking-tight uppercase text-slate-900 dark:text-white">
-            NOSSOS <span class="text-brand">PRODUTOS</span>
-        </h2>
+        <div class="space-y-2">
+            <h2 class="text-3xl font-black tracking-tight uppercase text-slate-900 dark:text-white">
+                NOSSOS <span class="text-brand">PRODUTOS</span>
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Disponíveis para compra direta no balcão da barbearia.</p>
+        </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             @foreach (var p in produtos)
             {
@@ -147,39 +150,33 @@
 <!-- Secção Agendamento -->
 <section id="agendar" class="py-16 bg-slate-100 dark:bg-slate-900 px-4 transition-colors">
     <div class="max-w-md mx-auto bg-white dark:bg-slate-950 p-8 md:p-10 rounded-3xl shadow-xl border border-slate-100 dark:border-slate-800 text-center space-y-6">
-        <h2 class="text-2xl font-black text-slate-900 dark:text-white">
-            Reserve seu <span class="text-brand">Horário</span>
-        </h2>
+        <div class="space-y-1">
+            <h2 class="text-2xl font-black text-slate-900 dark:text-white">
+                Reserve seu <span class="text-brand">Horário</span>
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+                Preencha seus dados, envie o comprovante no WhatsApp e confirme seu horário.
+            </p>
+        </div>
 
         <form id="form-agendamento-csharp" class="space-y-4 text-left">
             <div>
                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Seu Nome</label>
-                <input type="text" id="cli-nome" required placeholder="Digite seu nome" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-800 dark:text-white text-sm focus:outline-none focus:border-brand" />
+                <input type="text" id="cli-nome" required placeholder="Digite seu nome completo" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-800 dark:text-white text-sm focus:outline-none focus:border-brand" />
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Seu WhatsApp</label>
-                <input type="tel" id="cli-telefone" required placeholder="(16) 99999-9999" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-800 dark:text-white text-sm focus:outline-none focus:border-brand" />
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Seu WhatsApp (com DDD)</label>
+                <input type="tel" id="cli-telefone" required maxlength="15" placeholder="(16) 99999-9999" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-800 dark:text-white text-sm focus:outline-none focus:border-brand" />
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Serviço Desejado (Opcional se comprar produto)</label>
-                <select id="cli-servico" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-800 dark:text-white text-sm focus:outline-none focus:border-brand">
-                    <option value="" selected>Nenhum serviço (Apenas comprar produto)</option>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Serviço Desejado</label>
+                <select id="cli-servico" required class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-800 dark:text-white text-sm focus:outline-none focus:border-brand">
+                    <option value="" disabled selected>Selecione o serviço...</option>
                     @foreach (var s in servicos)
                     {
-                        <option value="@s.Id" data-nome="@s.Nome" data-preco="@s.Preco">@s.Nome - R$ @s.Preco.ToString("N2")</option>
-                    }
-                </select>
-            </div>
-
-            <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase mb-1">Deseja Adicionar um Produto?</label>
-                <select id="cli-produto" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-800 dark:text-white text-sm focus:outline-none focus:border-brand">
-                    <option value="" selected>Nenhum produto</option>
-                    @foreach (var p in produtos.Where(x => x.Quantidade > 0))
-                    {
-                        <option value="@p.Id" data-nome="@p.Nome" data-preco="@p.Preco">@p.Nome - R$ @p.Preco.ToString("N2") (Estoque: @p.Quantidade)</option>
+                        <option value="@s.Id" data-nome="@s.Nome" data-preco="@s.Preco.ToString("N2")">@s.Nome - R$ @s.Preco.ToString("N2")</option>
                     }
                 </select>
             </div>
@@ -204,8 +201,14 @@
                 </div>
             </div>
 
-            <button type="submit" class="w-full bg-brand text-slate-950 font-black py-4 rounded-xl text-base hover:bg-brandHover transition flex items-center justify-center gap-2 shadow-lg shadow-brand/20">
-                <i class="ph-fill ph-whatsapp-logo text-xl"></i> Agendar pelo WhatsApp
+            <div id="feedback-agendamento" class="hidden p-3.5 rounded-xl text-xs font-bold text-center"></div>
+
+            <button type="submit" id="btn-enviar-whatsapp" class="w-full bg-brand text-slate-950 font-black py-4 rounded-xl text-base hover:bg-brandHover transition flex items-center justify-center gap-2 shadow-lg shadow-brand/20">
+                <i class="ph-fill ph-whatsapp-logo text-xl"></i> Enviar comprovante no WhatsApp
+            </button>
+
+            <button type="button" id="btn-confirmar-comprovante" class="hidden w-full bg-emerald-500 hover:bg-emerald-600 text-white font-black py-4 rounded-xl text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20">
+                <i class="ph-bold ph-check-circle text-xl"></i> Já enviei o comprovante e confirmar
             </button>
         </form>
     </div>
@@ -213,6 +216,9 @@
 
 @section Scripts {
     <script>
+        const WHATSAPP_BARBEARIA = "5516993643928";
+        let comprovanteEnviadoNoWhats = false;
+
         // Lógica do Carrossel de Imagens
         const items = document.querySelectorAll('.carousel-item');
         const dots = document.querySelectorAll('.carousel-dot');
@@ -260,6 +266,54 @@
             showSlide(next);
         }, 5000);
 
+        // Máscara automática de telefone brasileiro
+        const inputTelefone = document.getElementById('cli-telefone');
+        inputTelefone.addEventListener('input', (e) => {
+            let v = e.target.value.replace(/\D/g, '').slice(0, 11);
+            if (v.length > 10) {
+                v = v.replace(/^(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3');
+            } else if (v.length > 6) {
+                v = v.replace(/^(\d{2})(\d{4})(\d{0,4})$/, '($1) $2-$3');
+            } else if (v.length > 2) {
+                v = v.replace(/^(\d{2})(\d{0,5})$/, '($1) $2');
+            } else if (v.length > 0) {
+                v = v.replace(/^(\d*)$/, '($1');
+            }
+            e.target.value = v;
+        });
+
+        function telefoneBrasileiroValido(tel) {
+            const digitos = (tel || '').replace(/\D/g, '');
+            if (digitos.length !== 10 && digitos.length !== 11) return false;
+            if (/^(\d)\1+$/.test(digitos)) return false;
+
+            const ddd = parseInt(digitos.substring(0, 2), 10);
+            if (ddd < 11 || ddd > 99) return false;
+
+            if (digitos.length === 11 && digitos[2] !== '9') return false;
+
+            const numeroSemDdd = digitos.substring(2);
+            if (/^(\d)\1+$/.test(numeroSemDdd)) return false;
+
+            return true;
+        }
+
+        function mostrarFeedback(texto, tipo = 'erro') {
+            const box = document.getElementById('feedback-agendamento');
+            box.classList.remove(
+                'hidden',
+                'bg-red-100', 'text-red-700', 'dark:bg-red-950/60', 'dark:text-red-300',
+                'bg-emerald-100', 'text-emerald-700', 'dark:bg-emerald-950/60', 'dark:text-emerald-300'
+            );
+
+            if (tipo === 'sucesso') {
+                box.classList.add('bg-emerald-100', 'text-emerald-700', 'dark:bg-emerald-950/60', 'dark:text-emerald-300');
+            } else {
+                box.classList.add('bg-red-100', 'text-red-700', 'dark:bg-red-950/60', 'dark:text-red-300');
+            }
+            box.innerText = texto;
+        }
+
         // Lógica para carregar horários disponíveis
         document.getElementById('cli-data').addEventListener('change', async (e) => {
             const dataStr = e.target.value;
@@ -267,10 +321,10 @@
             selectHora.disabled = true;
             selectHora.innerHTML = '<option value="" disabled selected>Carregando...</option>';
 
-            const response = await fetch(`/Home/ObterHorariosDisponiveis?data=${dataStr}`);
+            const response = await fetch(`/Home/ObterHorariosDisponiveis?data=${encodeURIComponent(dataStr)}`);
             const horarios = await response.json();
 
-            if (horarios.length === 0) {
+            if (!Array.isArray(horarios) || horarios.length === 0) {
                 selectHora.innerHTML = '<option value="" disabled selected>Sem horários</option>';
             } else {
                 selectHora.innerHTML = '<option value="" disabled selected>Escolha a hora...</option>';
@@ -281,64 +335,102 @@
             }
         });
 
-        // Envio do formulário de agendamento/compra
-        document.getElementById('form-agendamento-csharp').addEventListener('submit', async (e) => {
+        function coletarEValidarDados() {
+            const nome = document.getElementById('cli-nome').value.trim();
+            const telefone = document.getElementById('cli-telefone').value.trim();
+            const selectServico = document.getElementById('cli-servico');
+            const servicoId = selectServico.value ? parseInt(selectServico.value, 10) : null;
+            const data = document.getElementById('cli-data').value;
+            const hora = document.getElementById('cli-hora').value;
+
+            if (!nome || nome.length < 3) {
+                mostrarFeedback("Informe seu nome completo.");
+                return null;
+            }
+
+            if (!telefoneBrasileiroValido(telefone)) {
+                mostrarFeedback("Informe um número de WhatsApp real com DDD (ex: (16) 99999-9999).");
+                return null;
+            }
+
+            if (!servicoId) {
+                mostrarFeedback("Selecione um serviço desejado.");
+                return null;
+            }
+
+            if (!data || !hora) {
+                mostrarFeedback("Selecione a data e o horário.");
+                return null;
+            }
+
+            const optServico = selectServico.options[selectServico.selectedIndex];
+            const servicoNome = optServico.getAttribute('data-nome');
+            const precoServico = optServico.getAttribute('data-preco');
+
+            return { nome, telefone, servicoId, servicoNome, precoServico, data, hora };
+        }
+
+        // Etapa 1: Abre o WhatsApp para envio do comprovante (não salva no Admin ainda)
+        document.getElementById('form-agendamento-csharp').addEventListener('submit', (e) => {
             e.preventDefault();
 
-            const selectServico = document.getElementById('cli-servico');
-            const selectProduto = document.getElementById('cli-produto');
+            const dados = coletarEValidarDados();
+            if (!dados) return;
 
-            const servicoId = selectServico.value ? parseInt(selectServico.value) : null;
-            const produtoId = selectProduto.value ? parseInt(selectProduto.value) : null;
+            const dataFormatada = dados.data.split('-').reverse().join('/');
+            const msg = `*SOLICITAÇÃO DE AGENDAMENTO - COMPROVANTE* ✂️\n\n` +
+                        `👤 *Cliente:* ${dados.nome}\n` +
+                        `📱 *WhatsApp:* ${dados.telefone}\n` +
+                        `💈 *Serviço:* ${dados.servicoNome} (R$ ${dados.precoServico})\n` +
+                        `📅 *Data:* ${dataFormatada}\n` +
+                        `⏰ *Hora:* ${dados.hora}\n\n` +
+                        `Segue o comprovante em anexo para confirmar meu horário.`;
 
-            if (!servicoId && !produtoId) {
-                alert("Por favor, escolha pelo menos um serviço ou um produto.");
+            window.open(`https://wa.me/${WHATSAPP_BARBEARIA}?text=${encodeURIComponent(msg)}`, '_blank');
+
+            comprovanteEnviadoNoWhats = true;
+            document.getElementById('btn-confirmar-comprovante').classList.remove('hidden');
+            mostrarFeedback("WhatsApp aberto! Envie o comprovante na conversa e depois clique no botão verde abaixo para registrar seu horário.", "sucesso");
+        });
+
+        // Etapa 2: Registra no painel Admin somente após o cliente confirmar o envio do comprovante
+        document.getElementById('btn-confirmar-comprovante').addEventListener('click', async () => {
+            if (!comprovanteEnviadoNoWhats) {
+                mostrarFeedback("Clique primeiro em 'Enviar comprovante no WhatsApp'.");
                 return;
             }
 
-            let servicoNome = "Nenhum";
-            let precoServico = 0;
-            if (selectServico.value) {
-                const optServico = selectServico.options[selectServico.selectedIndex];
-                servicoNome = optServico.getAttribute('data-nome');
-                precoServico = parseFloat(optServico.getAttribute('data-preco'));
-            }
+            const dados = coletarEValidarDados();
+            if (!dados) return;
 
-            let produtoNome = "";
-            if (selectProduto.value) {
-                const optProduto = selectProduto.options[selectProduto.selectedIndex];
-                produtoNome = optProduto.getAttribute('data-nome');
-            }
+            const btnConfirmar = document.getElementById('btn-confirmar-comprovante');
+            btnConfirmar.disabled = true;
 
-            const payload = {
-                NomeCliente: document.getElementById('cli-nome').value,
-                Telefone: document.getElementById('cli-telefone').value,
-                ServicoId: servicoId,
-                ServicoNome: servicoNome,
-                PrecoServico: precoServico,
-                ProdutoId: produtoId,
-                Data: document.getElementById('cli-data').value,
-                Hora: document.getElementById('cli-hora').value
-            };
+            try {
+                const response = await fetch('/Home/ConfirmarAgendamentoComComprovante', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        NomeCliente: dados.nome,
+                        Telefone: dados.telefone,
+                        ServicoId: dados.servicoId,
+                        Data: dados.data,
+                        Hora: dados.hora,
+                        ComprovanteEnviado: true
+                    })
+                });
 
-            const response = await fetch('/Home/CriarAgendamento', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-
-            const res = await response.json();
-            if (res.sucesso) {
-                let msg = `*NOVO PEDIDO/AGENDAMENTO!* ✂️\n\n👤 *Cliente:* ${payload.NomeCliente}\n📱 *Contato:* ${payload.Telefone}\n💈 *Serviço:* ${servicoNome}`;
-                if (produtoNome) {
-                    msg += `\n📦 *Produto:* ${produtoNome}`;
+                const res = await response.json();
+                if (res.sucesso) {
+                    alert("Agendamento confirmado e enviado para o painel da barbearia!");
+                    location.reload();
+                } else {
+                    mostrarFeedback(res.message || "Não foi possível confirmar o agendamento.");
+                    btnConfirmar.disabled = false;
                 }
-                msg += `\n📅 *Data:* ${payload.Data}\n⏰ *Hora:* ${payload.Hora}`;
-
-                window.open(`https://wa.me/5516993643928?text=${encodeURIComponent(msg)}`, '_blank');
-                location.reload();
-            } else {
-                alert("Erro ao salvar o agendamento: " + (res.mensagem || "Tente novamente."));
+            } catch {
+                mostrarFeedback("Erro de conexão ao confirmar agendamento. Tente novamente.");
+                btnConfirmar.disabled = false;
             }
         });
     </script>
