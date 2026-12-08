@@ -154,7 +154,7 @@
                 Reserve seu <span class="text-brand">Horário</span>
             </h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">
-                Preencha seus dados, envie o comprovante no WhatsApp e confirme seu horário.
+                Preencha seus dados e envie o comprovante no WhatsApp para confirmar seu horário.
             </p>
         </div>
 
@@ -205,10 +205,6 @@
             <button type="submit" id="btn-enviar-whatsapp" class="w-full bg-brand text-slate-950 font-black py-4 rounded-xl text-base hover:bg-brandHover transition flex items-center justify-center gap-2 shadow-lg shadow-brand/20">
                 <i class="ph-fill ph-whatsapp-logo text-xl"></i> Enviar comprovante no WhatsApp
             </button>
-
-            <button type="button" id="btn-confirmar-comprovante" class="hidden w-full bg-emerald-500 hover:bg-emerald-600 text-white font-black py-4 rounded-xl text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20">
-                <i class="ph-bold ph-check-circle text-xl"></i> Já enviei o comprovante e confirmar
-            </button>
         </form>
     </div>
 </section>
@@ -216,7 +212,6 @@
 @section Scripts {
     <script>
         const WHATSAPP_BARBEARIA = "5516993643928";
-        let comprovanteEnviadoNoWhats = false;
 
         // Lógica do Carrossel de Imagens
         const items = document.querySelectorAll('.carousel-item');
@@ -369,41 +364,15 @@
             return { nome, telefone, servicoId, servicoNome, precoServico, data, hora };
         }
 
-        // Etapa 1: Abre o WhatsApp para envio do comprovante (não salva no Admin ainda)
-        document.getElementById('form-agendamento-csharp').addEventListener('submit', (e) => {
+        // Envio único: registra o agendamento e abre o WhatsApp com a mensagem pronta
+        document.getElementById('form-agendamento-csharp').addEventListener('submit', async (e) => {
             e.preventDefault();
 
             const dados = coletarEValidarDados();
             if (!dados) return;
 
-            const dataFormatada = dados.data.split('-').reverse().join('/');
-            const msg = `*SOLICITAÇÃO DE AGENDAMENTO - COMPROVANTE* ✂️\n\n` +
-                        `👤 *Cliente:* ${dados.nome}\n` +
-                        `📱 *WhatsApp:* ${dados.telefone}\n` +
-                        `💈 *Serviço:* ${dados.servicoNome} (R$ ${dados.precoServico})\n` +
-                        `📅 *Data:* ${dataFormatada}\n` +
-                        `⏰ *Hora:* ${dados.hora}\n\n` +
-                        `Segue o comprovante em anexo para confirmar meu horário.`;
-
-            window.open(`https://wa.me/${WHATSAPP_BARBEARIA}?text=${encodeURIComponent(msg)}`, '_blank');
-
-            comprovanteEnviadoNoWhats = true;
-            document.getElementById('btn-confirmar-comprovante').classList.remove('hidden');
-            mostrarFeedback("WhatsApp aberto! Envie o comprovante na conversa e depois clique no botão verde abaixo para registrar seu horário.", "sucesso");
-        });
-
-        // Etapa 2: Registra no painel Admin somente após o cliente confirmar o envio do comprovante
-        document.getElementById('btn-confirmar-comprovante').addEventListener('click', async () => {
-            if (!comprovanteEnviadoNoWhats) {
-                mostrarFeedback("Clique primeiro em 'Enviar comprovante no WhatsApp'.");
-                return;
-            }
-
-            const dados = coletarEValidarDados();
-            if (!dados) return;
-
-            const btnConfirmar = document.getElementById('btn-confirmar-comprovante');
-            btnConfirmar.disabled = true;
+            const btnEnviar = document.getElementById('btn-enviar-whatsapp');
+            btnEnviar.disabled = true;
 
             try {
                 const response = await fetch('/Home/ConfirmarAgendamentoComComprovante', {
@@ -420,16 +389,27 @@
                 });
 
                 const res = await response.json();
-                if (res.sucesso) {
-                    alert("Agendamento confirmado e enviado para o painel da barbearia!");
-                    location.reload();
-                } else {
-                    mostrarFeedback(res.message || "Não foi possível confirmar o agendamento.");
-                    btnConfirmar.disabled = false;
+                if (!res.sucesso) {
+                    mostrarFeedback(res.message || "Não foi possível registrar o agendamento.");
+                    btnEnviar.disabled = false;
+                    return;
                 }
+
+                const dataFormatada = dados.data.split('-').reverse().join('/');
+                const msg = `*SOLICITAÇÃO DE AGENDAMENTO - COMPROVANTE* ✂️\n\n` +
+                            `👤 *Cliente:* ${dados.nome}\n` +
+                            `📱 *WhatsApp:* ${dados.telefone}\n` +
+                            `💈 *Serviço:* ${dados.servicoNome} (R$ ${dados.precoServico})\n` +
+                            `📅 *Data:* ${dataFormatada}\n` +
+                            `⏰ *Hora:* ${dados.hora}\n\n` +
+                            `Segue o comprovante em anexo para confirmar meu horário.`;
+
+                window.open(`https://wa.me/${WHATSAPP_BARBEARIA}?text=${encodeURIComponent(msg)}`, '_blank');
+                alert("Agendamento registrado! Envie o comprovante na conversa do WhatsApp.");
+                location.reload();
             } catch {
-                mostrarFeedback("Erro de conexão ao confirmar agendamento. Tente novamente.");
-                btnConfirmar.disabled = false;
+                mostrarFeedback("Erro de conexão ao registrar agendamento. Tente novamente.");
+                btnEnviar.disabled = false;
             }
         });
     </script>
