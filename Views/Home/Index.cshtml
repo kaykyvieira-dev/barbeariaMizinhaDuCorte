@@ -73,14 +73,9 @@
 <!-- Secção Nossos Serviços -->
 <section id="servicos" class="py-16 bg-slate-50 dark:bg-slate-950 text-center px-4 border-t border-slate-100 dark:border-slate-800 transition-colors">
     <div class="max-w-5xl mx-auto space-y-10">
-        <div class="space-y-2">
-            <h2 class="text-3xl font-black tracking-tight uppercase text-slate-900 dark:text-white">
-                NOSSOS <span class="text-brand">SERVIÇOS</span>
-            </h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">
-                Cada atendimento reserva 30 minutos na agenda, independentemente do serviço escolhido.
-            </p>
-        </div>
+        <h2 class="text-3xl font-black tracking-tight uppercase text-slate-900 dark:text-white">
+            NOSSOS <span class="text-brand">SERVIÇOS</span>
+        </h2>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
             @foreach (var s in servicos)
             {
@@ -88,8 +83,7 @@
                     <div class="w-12 h-12 bg-brand/10 text-brand rounded-full flex items-center justify-center mx-auto mb-4">
                         <i class="ph-fill ph-scissors text-2xl"></i>
                     </div>
-                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-1">@s.Nome</h3>
-                    <p class="text-xs text-slate-400 mb-3">⏱️ Intervalo padrão de 30 min</p>
+                    <h3 class="text-lg font-bold text-slate-900 dark:text-white mb-3">@s.Nome</h3>
                     <p class="text-brand font-black text-2xl">R$ @s.Preco.ToString("N2")</p>
                 </div>
             }
