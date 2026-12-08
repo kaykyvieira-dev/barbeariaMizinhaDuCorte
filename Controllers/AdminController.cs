@@ -24,6 +24,12 @@ public class AdminController : Controller
         _configuration = configuration;
     }
 
+    private void DefinirToast(string tipo, string mensagem)
+    {
+        TempData["ToastTipo"] = tipo;
+        TempData["ToastMensagem"] = mensagem;
+    }
+
     private DateTime ObterHoraBrasilia()
     {
         try
@@ -150,12 +156,19 @@ public class AdminController : Controller
         _context.Agendamentos.Add(novaVenda);
         await _context.SaveChangesAsync();
 
+        DefinirToast("sucesso", $"Venda de '{produto.Nome}' registrada com sucesso!");
         return RedirectToAction(nameof(Index));
     }
 
     [HttpPost]
     public async Task<IActionResult> SalvarDiaAberto(DateOnly Data, TimeOnly HoraInicio, TimeOnly HoraFim, string tipoAbertura = "dia")
     {
+        if (HoraFim <= HoraInicio)
+        {
+            DefinirToast("erro", "O horário de fechamento deve ser maior que o de abertura.");
+            return RedirectToAction(nameof(Index));
+        }
+
         int totalDias = tipoAbertura switch
         {
             "semana" => 7,
@@ -190,6 +203,9 @@ public class AdminController : Controller
         }
 
         await _context.SaveChangesAsync();
+        DefinirToast("sucesso", totalDias == 1
+            ? $"Agenda liberada para {Data:dd/MM/yyyy}!"
+            : $"Agenda liberada por {totalDias} dias a partir de {Data:dd/MM/yyyy}!");
         return RedirectToAction(nameof(Index));
     }
 
@@ -197,11 +213,16 @@ public class AdminController : Controller
     public async Task<IActionResult> FecharDiaAberto(long id)
     {
         var dia = await _context.DiasAbertos.FindAsync(id);
-        if (dia != null)
+        if (dia == null)
         {
-            _context.DiasAbertos.Remove(dia);
-            await _context.SaveChangesAsync();
+            DefinirToast("erro", "Dia aberto não encontrado.");
+            return RedirectToAction(nameof(Index));
         }
+
+        string dataStr = dia.Data.ToString("dd/MM/yyyy");
+        _context.DiasAbertos.Remove(dia);
+        await _context.SaveChangesAsync();
+        DefinirToast("sucesso", $"Dia {dataStr} fechado na agenda.");
         return RedirectToAction(nameof(Index));
     }
 
@@ -210,6 +231,9 @@ public class AdminController : Controller
     {
         _context.Bloqueios.Add(bloqueio);
         await _context.SaveChangesAsync();
+        DefinirToast("sucesso", bloqueio.Hora.HasValue
+            ? $"Horário {bloqueio.Hora.Value:HH:mm} bloqueado em {bloqueio.Data:dd/MM/yyyy}."
+            : $"Dia {bloqueio.Data:dd/MM/yyyy} bloqueado com sucesso.");
         return RedirectToAction(nameof(Index));
     }
 
@@ -217,11 +241,15 @@ public class AdminController : Controller
     public async Task<IActionResult> RemoverBloqueio(long id)
     {
         var bloqueio = await _context.Bloqueios.FindAsync(id);
-        if (bloqueio != null)
+        if (bloqueio == null)
         {
-            _context.Bloqueios.Remove(bloqueio);
-            await _context.SaveChangesAsync();
+            DefinirToast("erro", "Bloqueio não encontrado.");
+            return RedirectToAction(nameof(Index));
         }
+
+        _context.Bloqueios.Remove(bloqueio);
+        await _context.SaveChangesAsync();
+        DefinirToast("sucesso", "Bloqueio removido com sucesso!");
         return RedirectToAction(nameof(Index));
     }
 
@@ -229,11 +257,17 @@ public class AdminController : Controller
     public async Task<IActionResult> AlterarStatus(long id, string novoStatus)
     {
         var agendamento = await _context.Agendamentos.FindAsync(id);
-        if (agendamento != null)
+        if (agendamento == null)
         {
-            agendamento.Status = novoStatus;
-            await _context.SaveChangesAsync();
+            DefinirToast("erro", "Agendamento não encontrado.");
+            return RedirectToAction(nameof(Index));
         }
+
+        agendamento.Status = novoStatus;
+        await _context.SaveChangesAsync();
+
+        string labelStatus = novoStatus == "concluido" ? "Concluído" : novoStatus == "falta" ? "Falta" : "Pendente";
+        DefinirToast("sucesso", $"Status de {agendamento.NomeCliente} atualizado para {labelStatus}!");
         return RedirectToAction(nameof(Index));
     }
 
@@ -241,11 +275,16 @@ public class AdminController : Controller
     public async Task<IActionResult> ExcluirAgendamento(long id)
     {
         var agendamento = await _context.Agendamentos.FindAsync(id);
-        if (agendamento != null)
+        if (agendamento == null)
         {
-            _context.Agendamentos.Remove(agendamento);
-            await _context.SaveChangesAsync();
+            DefinirToast("erro", "Não foi possível excluir: agendamento não encontrado.");
+            return RedirectToAction(nameof(Index));
         }
+
+        string nomeCliente = agendamento.NomeCliente;
+        _context.Agendamentos.Remove(agendamento);
+        await _context.SaveChangesAsync();
+        DefinirToast("sucesso", $"Agendamento de {nomeCliente} excluído.");
         return RedirectToAction(nameof(Index));
     }
 
@@ -253,19 +292,25 @@ public class AdminController : Controller
     public async Task<IActionResult> SalvarServico(Servico servico)
     {
         string precoStr = Request.Form["Preco"].ToString().Replace(',', '.');
-        if (decimal.TryParse(precoStr, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal precoConvertido))
+        if (!decimal.TryParse(precoStr, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal precoConvertido) || precoConvertido <= 0)
         {
-            servico.Preco = precoConvertido;
+            DefinirToast("erro", "Informe um preço válido maior que zero para o serviço.");
+            return RedirectToAction(nameof(Index));
         }
 
+        servico.Preco = precoConvertido;
         servico.Tempo = string.IsNullOrWhiteSpace(servico.Tempo) ? "30 min" : servico.Tempo.Trim();
 
-        if (servico.Id == 0)
+        bool ehNovo = servico.Id == 0;
+        if (ehNovo)
             _context.Servicos.Add(servico);
         else
             _context.Servicos.Update(servico);
 
         await _context.SaveChangesAsync();
+        DefinirToast("sucesso", ehNovo
+            ? $"Serviço '{servico.Nome}' adicionado!"
+            : $"Serviço '{servico.Nome}' atualizado!");
         return RedirectToAction(nameof(Index));
     }
 
@@ -273,11 +318,16 @@ public class AdminController : Controller
     public async Task<IActionResult> ExcluirServico(long id)
     {
         var s = await _context.Servicos.FindAsync(id);
-        if (s != null)
+        if (s == null)
         {
-            _context.Servicos.Remove(s);
-            await _context.SaveChangesAsync();
+            DefinirToast("erro", "Serviço não encontrado para exclusão.");
+            return RedirectToAction(nameof(Index));
         }
+
+        string nomeServico = s.Nome;
+        _context.Servicos.Remove(s);
+        await _context.SaveChangesAsync();
+        DefinirToast("sucesso", $"Serviço '{nomeServico}' excluído.");
         return RedirectToAction(nameof(Index));
     }
 
@@ -285,17 +335,30 @@ public class AdminController : Controller
     public async Task<IActionResult> SalvarProduto(Produto produto)
     {
         string precoStr = Request.Form["Preco"].ToString().Replace(',', '.');
-        if (decimal.TryParse(precoStr, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal precoConvertido))
+        if (!decimal.TryParse(precoStr, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal precoConvertido) || precoConvertido <= 0)
         {
-            produto.Preco = precoConvertido;
+            DefinirToast("erro", "Informe um preço válido maior que zero para o produto.");
+            return RedirectToAction(nameof(Index));
         }
 
-        if (produto.Id == 0)
+        if (produto.Quantidade < 0)
+        {
+            DefinirToast("erro", "A quantidade em estoque não pode ser negativa.");
+            return RedirectToAction(nameof(Index));
+        }
+
+        produto.Preco = precoConvertido;
+
+        bool ehNovo = produto.Id == 0;
+        if (ehNovo)
             _context.Produtos.Add(produto);
         else
             _context.Produtos.Update(produto);
 
         await _context.SaveChangesAsync();
+        DefinirToast("sucesso", ehNovo
+            ? $"Produto '{produto.Nome}' adicionado ao estoque!"
+            : $"Produto '{produto.Nome}' atualizado!");
         return RedirectToAction(nameof(Index));
     }
 
@@ -303,11 +366,16 @@ public class AdminController : Controller
     public async Task<IActionResult> ExcluirProduto(long id)
     {
         var p = await _context.Produtos.FindAsync(id);
-        if (p != null)
+        if (p == null)
         {
-            _context.Produtos.Remove(p);
-            await _context.SaveChangesAsync();
+            DefinirToast("erro", "Produto não encontrado para exclusão.");
+            return RedirectToAction(nameof(Index));
         }
+
+        string nomeProduto = p.Nome;
+        _context.Produtos.Remove(p);
+        await _context.SaveChangesAsync();
+        DefinirToast("sucesso", $"Produto '{nomeProduto}' excluído.");
         return RedirectToAction(nameof(Index));
     }
 
