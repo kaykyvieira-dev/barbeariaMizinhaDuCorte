@@ -416,14 +416,14 @@
 
                 <form id="form-servico" method="post" action="/Admin/SalvarServico" class="space-y-3">
                     <input type="hidden" id="servico-id" name="Id" value="0" />
-                    <div class="grid grid-cols-3 gap-3">
-                        <input type="text" id="servico-nome" name="Nome" placeholder="Nome do Serviço" required class="col-span-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-white" />
+                    <input type="hidden" id="servico-tempo" name="Tempo" value="30 min" />
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <input type="text" id="servico-nome" name="Nome" placeholder="Nome do Serviço" required class="sm:col-span-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-white" />
                         <input type="text" id="servico-preco" name="Preco" placeholder="Preço (ex: 29.99)" required class="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-white" />
                     </div>
                     <div class="flex gap-2">
-                        <input type="text" id="servico-tempo" name="Tempo" placeholder="Duração (ex: 30 min)" required class="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-800 dark:text-white" />
-                        <button type="submit" id="btn-servico-salvar" class="bg-slate-900 dark:bg-brand text-white dark:text-slate-950 font-bold px-4 py-2 rounded-lg text-xs hover:opacity-90 transition shrink-0">Salvar</button>
-                        <button type="button" id="btn-servico-cancelar" onclick="cancelarEdicaoServico()" class="hidden bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold px-3 py-2 rounded-lg text-xs hover:opacity-90 transition shrink-0">Cancelar</button>
+                        <button type="submit" id="btn-servico-salvar" class="bg-slate-900 dark:bg-brand text-white dark:text-slate-950 font-bold px-4 py-2 rounded-lg text-xs hover:opacity-90 transition">Salvar</button>
+                        <button type="button" id="btn-servico-cancelar" onclick="cancelarEdicaoServico()" class="hidden bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold px-3 py-2 rounded-lg text-xs hover:opacity-90 transition">Cancelar</button>
                     </div>
                 </form>
 
@@ -440,10 +440,10 @@
                             @foreach (var s in servicos)
                             {
                                 <tr>
-                                    <td class="p-2 font-semibold">@s.Nome <span class="text-[10px] text-slate-400">(@s.Tempo)</span></td>
+                                    <td class="p-2 font-semibold">@s.Nome</td>
                                     <td class="p-2 font-bold text-brand">R$ @s.Preco.ToString("N2", culturePt)</td>
                                     <td class="p-2 text-right">
-                                        <button type="button" onclick="editarServico(@s.Id, '@s.Nome', '@s.Preco.ToString(CultureInfo.InvariantCulture)', '@s.Tempo')" class="text-blue-500 font-bold mr-2 hover:underline">Editar</button>
+                                        <button type="button" onclick="editarServico(@s.Id, '@s.Nome', '@s.Preco.ToString(CultureInfo.InvariantCulture)')" class="text-blue-500 font-bold mr-2 hover:underline">Editar</button>
                                         <form method="post" action="/Admin/ExcluirServico" class="inline" onsubmit="return confirmarComScroll('Excluir serviço?')">
                                             <input type="hidden" name="id" value="@s.Id" />
                                             <button type="submit" class="text-red-500 font-bold hover:underline">Excluir</button>
@@ -720,11 +720,11 @@
                 document.getElementById('modal-dia').classList.add('hidden');
             }
 
-            function editarServico(id, nome, preco, tempo) {
+            function editarServico(id, nome, preco) {
                 document.getElementById('servico-id').value = id;
                 document.getElementById('servico-nome').value = nome;
                 document.getElementById('servico-preco').value = preco;
-                document.getElementById('servico-tempo').value = tempo;
+                document.getElementById('servico-tempo').value = "30 min";
                 document.getElementById('btn-servico-salvar').innerText = "Atualizar";
                 document.getElementById('btn-servico-cancelar').classList.remove('hidden');
             }
@@ -733,7 +733,7 @@
                 document.getElementById('servico-id').value = "0";
                 document.getElementById('servico-nome').value = "";
                 document.getElementById('servico-preco').value = "";
-                document.getElementById('servico-tempo').value = "";
+                document.getElementById('servico-tempo').value = "30 min";
                 document.getElementById('btn-servico-salvar').innerText = "Salvar";
                 document.getElementById('btn-servico-cancelar').classList.add('hidden');
             }

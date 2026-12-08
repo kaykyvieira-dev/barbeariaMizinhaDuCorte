@@ -8,6 +8,9 @@ namespace MizinhaDuCorte.Controllers;
 
 public class HomeController : Controller
 {
+    private const int IntervaloSlotMinutos = 15;
+    private const int DuracaoAtendimentoMinutos = 30;
+
     private readonly ApplicationDbContext _context;
 
     public HomeController(ApplicationDbContext context)
@@ -93,18 +96,13 @@ public class HomeController : Controller
 
         var agendamentosExistentes = await _context.Agendamentos
             .Where(a => a.Data == dataSelecionada && a.Status != "falta")
-            .Select(a => a.Hora.ToString())
+            .Select(a => a.Hora)
             .ToListAsync();
 
         var bloqueiosHorarios = await _context.Bloqueios
             .Where(b => b.Data == dataSelecionada && b.Hora != null)
-            .Select(b => b.Hora!.Value.ToString())
+            .Select(b => b.Hora!.Value)
             .ToListAsync();
-
-        var indisponiveis = agendamentosExistentes
-            .Select(h => h.Substring(0, 5))
-            .Concat(bloqueiosHorarios.Select(h => h.Substring(0, 5)))
-            .ToHashSet();
 
         var horariosDisponiveis = new List<string>();
         TimeOnly inicio = diaAberto.HoraInicio;
@@ -113,14 +111,26 @@ public class HomeController : Controller
 
         while (inicio <= fim)
         {
-            string slot = inicio.ToString("HH:mm");
             bool horarioPassouHoje = (dataSelecionada == hojeBrasilia && inicio <= horaAtual);
 
-            if (!indisponiveis.Contains(slot) && !horarioPassouHoje)
+            // Cada agendamento ocupa 30 minutos a partir do horário marcado
+            bool ocupadoPorAgendamento = agendamentosExistentes.Any(horaAg =>
             {
-                horariosDisponiveis.Add(slot);
+                DateTime dtInicioAg = dataSelecionada.ToDateTime(horaAg);
+                DateTime dtFimAg = dtInicioAg.AddMinutes(DuracaoAtendimentoMinutos);
+                DateTime dtSlot = dataSelecionada.ToDateTime(inicio);
+                return dtSlot >= dtInicioAg && dtSlot < dtFimAg;
+            });
+
+            bool bloqueadoManualmente = bloqueiosHorarios.Any(hBloq =>
+                hBloq.Hour == inicio.Hour && hBloq.Minute == inicio.Minute);
+
+            if (!horarioPassouHoje && !ocupadoPorAgendamento && !bloqueadoManualmente)
+            {
+                horariosDisponiveis.Add(inicio.ToString("HH:mm"));
             }
-            inicio = inicio.AddMinutes(15);
+
+            inicio = inicio.AddMinutes(IntervaloSlotMinutos);
         }
 
         return Json(horariosDisponiveis);
@@ -159,10 +169,24 @@ public class HomeController : Controller
         if (bloqueado)
             return Json(new { sucesso = false, message = "Esse horário ou dia foi bloqueado na agenda." });
 
-        bool jaOcupado = await _context.Agendamentos.AnyAsync(a =>
-            a.Data == dataAgendamento && a.Hora == horaAgendamento && a.Status != "falta");
-        if (jaOcupado)
-            return Json(new { sucesso = false, message = "Esse horário acabou de ser reservado por outro cliente. Escolha outro horário." });
+        // Verifica conflito considerando janela de 30 minutos por atendimento
+        DateTime novoInicio = dataAgendamento.ToDateTime(horaAgendamento);
+        DateTime novoFim = novoInicio.AddMinutes(DuracaoAtendimentoMinutos);
+
+        var agendamentosDoDia = await _context.Agendamentos
+            .Where(a => a.Data == dataAgendamento && a.Status != "falta")
+            .Select(a => a.Hora)
+            .ToListAsync();
+
+        bool haConflito = agendamentosDoDia.Any(horaExistente =>
+        {
+            DateTime existenteInicio = dataAgendamento.ToDateTime(horaExistente);
+            DateTime existenteFim = existenteInicio.AddMinutes(DuracaoAtendimentoMinutos);
+            return novoInicio < existenteFim && novoFim > existenteInicio;
+        });
+
+        if (haConflito)
+            return Json(new { sucesso = false, message = "Esse horário conflita com outro atendimento de 30 minutos. Escolha outro horário." });
 
         var servico = await _context.Servicos.FindAsync(model.ServicoId);
         if (servico == null)

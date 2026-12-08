@@ -258,6 +258,8 @@ public class AdminController : Controller
             servico.Preco = precoConvertido;
         }
 
+        servico.Tempo = string.IsNullOrWhiteSpace(servico.Tempo) ? "30 min" : servico.Tempo.Trim();
+
         if (servico.Id == 0)
             _context.Servicos.Add(servico);
         else
