@@ -38,15 +38,19 @@
             </div>
         }
 
-        <form method="post" action="/Admin/Login" class="space-y-4">
+        <form method="post" action="/Admin/Login" autocomplete="on" class="space-y-4">
             <div>
                 <label class="block text-xs font-bold text-slate-300 uppercase mb-2">E-mail do Administrador</label>
-                <input type="email" name="usuario" required placeholder="exemplo@gmail.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand transition text-sm" />
+                <input type="email" name="usuario" required autocomplete="username" placeholder="exemplo@gmail.com" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand transition text-sm" />
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-300 uppercase mb-2">Senha</label>
-                <input type="password" name="senha" required placeholder="••••••••" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand transition text-sm" />
+                <input type="password" name="senha" required autocomplete="current-password" placeholder="••••••••" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-brand transition text-sm" />
             </div>
+            <label class="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer select-none pt-1">
+                <input type="checkbox" name="lembrarMe" value="true" checked class="w-4 h-4 rounded border-slate-700 bg-slate-950 accent-brand cursor-pointer" />
+                <span>Lembre-se de mim</span>
+            </label>
             <button type="submit" class="w-full bg-brand text-slate-950 font-black py-3 rounded-xl text-base hover:brightness-110 transition shadow-lg shadow-brand/20">
                 Entrar no Painel 🔒
             </button>

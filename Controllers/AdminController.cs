@@ -391,7 +391,7 @@ public class AdminController : Controller
 
     [HttpPost]
     [AllowAnonymous]
-    public async Task<IActionResult> Login(string usuario, string senha)
+    public async Task<IActionResult> Login(string usuario, string senha, bool lembrarMe = false)
     {
         string supabaseUrl = (_configuration["Supabase:Url"] ?? string.Empty).Trim().TrimEnd('/');
         string supabaseKey = (_configuration["Supabase:AnonKey"] ?? string.Empty).Trim();
@@ -414,7 +414,16 @@ public class AdminController : Controller
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
             var principal = new ClaimsPrincipal(identity);
 
-            await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
+            var authProperties = new AuthenticationProperties
+            {
+                IsPersistent = lembrarMe,
+                ExpiresUtc = lembrarMe ? DateTimeOffset.UtcNow.AddDays(30) : null
+            };
+
+            await HttpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                principal,
+                authProperties);
 
             return RedirectToAction(nameof(Index));
         }
